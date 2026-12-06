@@ -137,7 +137,7 @@ export const IN_MENU: MenuItem<InFn>[][] = [
       pt: 'TERMO RESISTÊNCIA',
       en: 'RTD',
       icon: 'RTD',
-      help: 'Mede RTD a 3 fios (1-2 / 3) ou 4 fios (1-2 / 3-4). Pt100 IEC, JIS, SAMA, Pt1000, Cu10 e Ni120.',
+      help: 'Mede RTD a 3 fios (1-2 / 3) ou 4 fios (1-2 / 3-4). Pt100 IEC (α 0,00385).',
     },
     {
       id: 'ma',

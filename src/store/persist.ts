@@ -15,6 +15,10 @@ export function load(): Saved | null {
     if (!raw) return null;
     const s = JSON.parse(raw) as Saved;
     if (!s?.bench?.devices || !s.config) return null;
+    // Somente Pt100 IEC é oferecido: converte curvas/elementos antigos salvos
+    if (s.input?.rtdCurve) s.input.rtdCurve = 'Pt100 IEC';
+    if (s.output?.rtdCurve) s.output.rtdCurve = 'Pt100 IEC';
+    for (const d of s.bench.devices) if (d.type === 'rtd') d.props.element = 'Pt100';
     return s;
   } catch {
     return null;

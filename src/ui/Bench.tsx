@@ -156,6 +156,33 @@ export function Bench() {
     return m;
   }, [bench.devices]);
 
+  /* Caixa da camada de cabos em coordenadas do mundo: um SVG de tamanho real com viewBox 1:1
+     (em vez de um SVG 1×1 com overflow visível, que o Safari/WebKit desenha com escala errada). */
+  const box = useMemo(() => {
+    const M = 420;
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity;
+    for (const t of terms.values()) {
+      x0 = Math.min(x0, t.wx);
+      y0 = Math.min(y0, t.wy);
+      x1 = Math.max(x1, t.wx);
+      y1 = Math.max(y1, t.wy);
+    }
+    if (mouse) {
+      x0 = Math.min(x0, mouse.x);
+      y0 = Math.min(y0, mouse.y);
+      x1 = Math.max(x1, mouse.x);
+      y1 = Math.max(y1, mouse.y);
+    }
+    if (!Number.isFinite(x0)) return { x: 0, y: 0, w: 10, h: 10 };
+    const q = (v: number) => Math.floor(v / 200) * 200; // arredonda para não redimensionar a todo instante
+    const x = q(x0 - M),
+      y = q(y0 - M);
+    return { x, y, w: q(x1 + M) + 200 - x, h: q(y1 + M) + 200 - y };
+  }, [terms, mouse]);
+
   const toWorld = useCallback(
     (cx: number, cy: number) => {
       const r = ref.current!.getBoundingClientRect();
@@ -319,7 +346,14 @@ export function Bench() {
         {bench.devices.map((d) => (
           <DeviceFrame key={d.id} d={d} />
         ))}
-        <svg className="wires" width="1" height="1" style={{ zIndex: 4 }}>
+        <svg
+          className="wires"
+          width={box.w}
+          height={box.h}
+          viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`}
+          preserveAspectRatio="none"
+          style={{ zIndex: 4, left: box.x, top: box.y, width: box.w, height: box.h }}
+        >
           {bench.wires.map((w) => {
             const a = terms.get(w.a);
             const b = terms.get(w.b);

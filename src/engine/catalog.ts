@@ -116,7 +116,7 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
       if (p.wires === 4) l.push(['B1', 'B2']);
       return l;
     },
-    description: 'Pt100/Pt1000 α 0,00385. Vermelhos = lado A, brancos = lado B.',
+    description: 'Pt100 IEC α 0,00385. Vermelhos = lado A, brancos = lado B.',
   },
   decade: {
     type: 'decade',

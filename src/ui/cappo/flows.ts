@@ -11,7 +11,6 @@ import {
   type CfgId,
   type OutMenuId,
 } from '../../engine/cappo';
-import { RTD_CURVES } from '../../engine/rtd';
 import { TC_TYPES } from '../../engine/thermocouple';
 import type { InFn, VRange } from '../../engine/types';
 import { useApp, type Screen } from '../../store/store';
@@ -63,11 +62,11 @@ export function selectIn(id: InFn) {
         ),
       );
     case 'rtd':
-      return list(title, RTD_CURVES, (i) =>
-        ask(
-          ['3 FIOS', '4 FIOS'],
-          (j) => (set({ fn: 'rtd', rtdCurve: RTD_CURVES[i], wires: j ? 4 : 3 }), done()),
-        ),
+      // Somente Pt100 IEC (α 0,00385): vai direto à escolha 3/4 fios
+      return ask(
+        ['3 FIOS', '4 FIOS'],
+        (j) => (set({ fn: 'rtd', rtdCurve: 'Pt100 IEC', wires: j ? 4 : 3 }), done()),
+        'PT100 IEC',
       );
     case 'ma':
       return ask(
@@ -148,7 +147,7 @@ export function selectOut(id: OutMenuId) {
         ),
       );
     case 'rtd':
-      return list(title, RTD_CURVES, (i) => (set({ fn: 'rtd', rtdCurve: RTD_CURVES[i] }), done()));
+      return (set({ fn: 'rtd', rtdCurve: 'Pt100 IEC' }), done());
     case 'ma':
       return ask(
         ['PASSIVO', 'ATIVO'],

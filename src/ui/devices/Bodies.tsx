@@ -167,14 +167,7 @@ function Rtd({ d }: { d: DeviceOf<'rtd'> }) {
   return (
     <div className="dev-body" {...stop}>
       <div className="row">
-        <select
-          value={d.props.element}
-          aria-label="Elemento"
-          onChange={(e) => set({ element: e.target.value as 'Pt100' })}
-        >
-          <option>Pt100</option>
-          <option>Pt1000</option>
-        </select>
+        <b aria-label="Elemento">Pt100 IEC</b>
         <select
           value={d.props.wires}
           aria-label="Número de fios"
