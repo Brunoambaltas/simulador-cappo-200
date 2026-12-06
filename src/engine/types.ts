@@ -1,0 +1,257 @@
+import type { TcType } from './thermocouple';
+import type { CvdCoefs, RtdCurve } from './rtd';
+import type { PressureUnit, TempUnit } from './units';
+
+/* ───────────── Bancada ───────────── */
+
+export type TerminalKind = 'eletrico' | 'pneumatico' | 'plugCP' | 'plugSmartProbe' | 'plugUSB';
+
+/** Referência global de um borne: "idDoEquipamento:idDoBorne". */
+export type TerminalRef = string;
+
+export interface TerminalDef {
+  id: string;
+  label: string;
+  kind: TerminalKind;
+  /** posição relativa ao canto superior esquerdo do equipamento (px) */
+  x: number;
+  y: number;
+  /** cor do borne / do fio que sai dele */
+  color: string;
+  /** descrição curta para aria-label e dicas */
+  hint: string;
+}
+
+export interface Terminal extends TerminalDef {
+  ref: TerminalRef;
+  deviceId: string;
+}
+
+export type DeviceType =
+  | 'cappo'
+  | 'oven'
+  | 'tc'
+  | 'rtd'
+  | 'decade'
+  | 'smartProbe'
+  | 'txTemp'
+  | 'txPress'
+  | 'indicator'
+  | 'valve'
+  | 'supply24'
+  | 'turbine'
+  | 'pump'
+  | 'cpModule'
+  | 'pswitch'
+  | 'charger';
+
+export type SensorInput = 'TC' | 'Pt100';
+
+export interface DevicePropsMap {
+  cappo: Record<string, never>;
+  oven: { setpoint: number; temp: number };
+  tc: { tcType: TcType; inOven: boolean };
+  rtd: { element: 'Pt100' | 'Pt1000'; wires: 2 | 3 | 4; grade: 'A' | 'B'; inOven: boolean };
+  decade: { ohms: number };
+  smartProbe: { coefs: CvdCoefs; inOven: boolean };
+  txTemp: { input: SensorInput; tcType: TcType; lo: number; hi: number; zeroErr: number; spanErr: number };
+  txPress: { lo: number; hi: number; zeroErr: number; spanErr: number };
+  indicator: { input: SensorInput; tcType: TcType };
+  valve: { position: number };
+  supply24: { on: boolean };
+  turbine: { flow: number; kFactor: number };
+  pump: { pressure: number; target: number; leak: boolean };
+  cpModule: { fs: 20 | 2 };
+  pswitch: { close: number; open: number; closed: boolean };
+  charger: Record<string, never>;
+}
+
+export type Device = {
+  [K in DeviceType]: { id: string; type: K; x: number; y: number; props: DevicePropsMap[K] };
+}[DeviceType];
+
+export type DeviceOf<K extends DeviceType> = Extract<Device, { type: K }>;
+
+export type WireKind = 'cabo' | 'mangueira' | 'plugue';
+
+export interface Wire {
+  id: string;
+  a: TerminalRef;
+  b: TerminalRef;
+  kind: WireKind;
+}
+
+export interface Bench {
+  devices: Device[];
+  wires: Wire[];
+  /** temperatura ambiente (°C) — também é a temperatura dos bornes do CAPPO */
+  ambient: number;
+}
+
+/* ───────────── CAPPO 200 ───────────── */
+
+export type InFn =
+  | 'tc'
+  | 'rtd'
+  | 'ma'
+  | 'v'
+  | 'ohm'
+  | 'escalaX'
+  | 'probe'
+  | 'leak'
+  | 'pressure'
+  | 'probeAux'
+  | 'freq'
+  | 'pulse';
+
+export type OutFn =
+  | 'tc'
+  | 'rtd'
+  | 'ma'
+  | 'v'
+  | 'ohm'
+  | 'pressure'
+  | 'freq'
+  | 'pulse'
+  | 'escalaX'
+  | 'probeAux'
+  | 'autoramp'
+  | 'switch';
+
+export type VRange = 'mV210' | 'mV2100' | 'V20';
+export type Loop = 'PASSIVO' | 'ATIVO';
+export type CpSlot = 'CP1' | 'CP2';
+
+export interface ChannelCommon {
+  tcType: TcType;
+  rj: 'INT' | 'EXT';
+  rtdCurve: RtdCurve;
+  loop: Loop;
+  vRange: VRange;
+  ohmRange: 500 | 4000;
+  cp: CpSlot;
+  probe: 1 | 2 | 3;
+}
+
+export interface ChannelIn extends ChannelCommon {
+  fn: InFn | null;
+  wires: 3 | 4;
+}
+
+export interface ChannelOut extends ChannelCommon {
+  fn: OutFn | null;
+  /** valor programado na unidade-base (°C, mA, mV, Ω, Hz, pulsos ou unidade da Escala X) */
+  value: number;
+}
+
+export interface ProbeCfg {
+  type: 'Pt100' | 'TC R' | 'TC S';
+  tag: string;
+  A: number;
+  B: number;
+  C: number;
+  R0: number;
+}
+
+export type RampType = 'ma' | 'v' | 'tc' | 'rtd' | 'ohm';
+
+export interface RampCfg {
+  type: RampType;
+  start: number;
+  end: number;
+  step: number;
+  tUp: number;
+  tDown: number;
+  holdHigh: number;
+  holdLow: number;
+  cycles: number;
+}
+
+export interface EscalaXCfg {
+  type: 'mA' | 'V';
+  rangeLo: number;
+  rangeHi: number;
+  dispLo: number;
+  dispHi: number;
+  unit: string;
+  fn: 'LINEAR' | 'QUADR.';
+}
+
+/** Cor RGB 565: r 0–31, g 0–63, b 0–31 */
+export interface C565 {
+  r: number;
+  g: number;
+  b: number;
+}
+
+export interface ChColors {
+  text: C565;
+  bg: C565;
+  frame: C565;
+  number: C565;
+}
+
+export interface Memory {
+  out: ChannelOut;
+}
+
+export interface CappoConfig {
+  lang: 'PT' | 'EN';
+  tempUnit: TempUnit;
+  pressUnit: PressureUnit;
+  header: { text: string; size: 1 | 2 | 3 | 4 };
+  colors: { header: ChColors; ch1: ChColors; ch2: ChColors };
+  probes: [ProbeCfg, ProbeCfg, ProbeCfg];
+  ramp: RampCfg;
+  escalaX: EscalaXCfg;
+  rjExt: { ch1: number; ch2: number };
+  leakTime: number;
+  batSave: { dim: number; off: number };
+  protection: { password: string; locked: string[] };
+  freqOutAmp: number;
+  pulseIn: { mode: 'CONTIN.' | 'ONESHOT'; time: number };
+  pulseOut: { mode: 'CONTIN.' | 'ONESHOT'; time: number; amp: number };
+  brightness: number;
+  volume: number;
+  memories: (Memory | null)[];
+}
+
+export type RampPhase = 'PARADA' | 'SUBIDA' | 'PATAMAR_SUP' | 'DESCIDA' | 'PATAMAR_INF' | 'FINALIZADA';
+
+export interface CappoRuntime {
+  power: 'off' | 'boot' | 'on' | 'shutdown';
+  battery: number;
+  zero: Record<CpSlot, number>;
+  leak: { state: 'idle' | 'running' | 'done'; remaining: number; pStart: number; pEnd: number };
+  ramp: { phase: RampPhase; value: number; cycle: number; timer: number };
+  sw: { state: 'OPEN' | 'CLOSED' | '—'; closeAt: number | null; openAt: number | null };
+  delta: boolean;
+  pulseCount: number;
+  pulseTimer: number;
+  idle: number;
+  dimmed: boolean;
+  /** histórico para o gráfico: [t, ch1, ch2] */
+  history: [number, number, number][];
+  clock: number;
+}
+
+export interface CappoState {
+  input: ChannelIn;
+  output: ChannelOut;
+  config: CappoConfig;
+  rt: CappoRuntime;
+}
+
+/* ───────────── Diagnóstico ───────────── */
+
+export type Nivel = 'ok' | 'info' | 'aviso' | 'erro';
+
+export interface Diagnostic {
+  id: string;
+  nivel: Nivel;
+  titulo: string;
+  explicacao: string;
+  comoCorrigir: string;
+  bornesCorretos: TerminalRef[];
+  bornesEnvolvidos: TerminalRef[];
+}

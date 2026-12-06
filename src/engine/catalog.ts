@@ -1,0 +1,317 @@
+import { TC_COLORS } from './thermocouple';
+import { CVD_IEC } from './rtd';
+import type { Device, DevicePropsMap, DeviceType, Terminal, TerminalDef, TerminalKind } from './types';
+
+export const RED = '#d32020';
+export const BLACK = '#202020';
+export const WHITE = '#f4f4f4';
+export const HOSE = '#5b7fa6';
+export const PLUG = '#3a3a3a';
+
+export interface DeviceSpec<K extends DeviceType = DeviceType> {
+  type: K;
+  name: string;
+  short: string;
+  category: 'Instrumento' | 'Sensores' | 'Transmissores e campo' | 'Pressão' | 'Fontes e acessórios';
+  w: number;
+  h: number;
+  defaults: () => DevicePropsMap[K];
+  terminals: (props: DevicePropsMap[K]) => TerminalDef[];
+  /** pares de bornes ligados internamente (mesmo nó) */
+  internal?: (props: DevicePropsMap[K]) => [string, string][];
+  description: string;
+}
+
+const t = (
+  id: string,
+  label: string,
+  kind: TerminalKind,
+  x: number,
+  y: number,
+  color: string,
+  hint: string,
+): TerminalDef => ({ id, label, kind, x, y, color, hint });
+
+/* Geometria do CAPPO (vista frontal) */
+export const CAPPO_W = 360;
+export const CAPPO_H = 720;
+export const CAPPO_SCREEN = { x: 30, y: 58, w: 300, h: 400 };
+const bx = [96, 152, 208, 264];
+export const CAPPO_IN_Y = 524;
+export const CAPPO_OUT_Y = 604;
+
+const cappoTerminals = (): TerminalDef[] => [
+  ...[1, 2, 3, 4].map((n, i) =>
+    t(`in${n}`, String(n), 'eletrico', bx[i], CAPPO_IN_Y, n <= 2 ? RED : BLACK, `Borne ${n} da ENTRADA`),
+  ),
+  ...[1, 2, 3, 4].map((n, i) =>
+    t(`out${n}`, String(n), 'eletrico', bx[i], CAPPO_OUT_Y, n <= 2 ? RED : BLACK, `Borne ${n} da SAÍDA`),
+  ),
+  t('sp', 'Smart Probe', 'plugSmartProbe', 180, 4, PLUG, 'Conector da Smart Probe (topo)'),
+  t('cp1', 'CP1', 'plugCP', 120, CAPPO_H - 4, PLUG, 'Conector CP1 (módulo de pressão)'),
+  t('cp2', 'CP2', 'plugCP', 240, CAPPO_H - 4, PLUG, 'Conector CP2 (módulo de pressão)'),
+  t('usb', 'USB', 'plugUSB', CAPPO_W - 4, 300, PLUG, 'Entrada USB-B do carregador (lateral)'),
+];
+
+export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
+  cappo: {
+    type: 'cappo',
+    name: 'CAPPO 200',
+    short: 'CAPPO',
+    category: 'Instrumento',
+    w: CAPPO_W,
+    h: CAPPO_H,
+    defaults: () => ({}),
+    terminals: cappoTerminals,
+    description: 'Multicalibrador portátil Ecil.',
+  },
+  oven: {
+    type: 'oven',
+    name: 'Forno / banho de calibração',
+    short: 'Forno',
+    category: 'Fontes e acessórios',
+    w: 220,
+    h: 190,
+    defaults: () => ({ setpoint: 100, temp: 23 }),
+    terminals: () => [],
+    description: 'Gera a temperatura em que os sensores ficam imersos (dinâmica de 1ª ordem, τ ≈ 4 s).',
+  },
+  tc: {
+    type: 'tc',
+    name: 'Termopar (ANSI)',
+    short: 'Termopar',
+    category: 'Sensores',
+    w: 170,
+    h: 130,
+    defaults: () => ({ tcType: 'K', inOven: true }),
+    terminals: (p) => [
+      t('+', '+', 'eletrico', 55, 130, TC_COLORS[p.tcType].pos, `Fio positivo (${TC_COLORS[p.tcType].name})`),
+      t('-', '−', 'eletrico', 115, 130, RED, 'Fio negativo (vermelho, ANSI)'),
+    ],
+    description: 'Termopar com cores ANSI MC96.1: o negativo é sempre vermelho.',
+  },
+  rtd: {
+    type: 'rtd',
+    name: 'Termorresistência (ASTM E1137)',
+    short: 'RTD',
+    category: 'Sensores',
+    w: 190,
+    h: 140,
+    defaults: () => ({ element: 'Pt100', wires: 4, grade: 'A', inOven: true }),
+    terminals: (p) => {
+      const out: TerminalDef[] = [t('A1', 'V1', 'eletrico', 30, 140, RED, 'Fio vermelho (lado A)')];
+      if (p.wires === 4) out.push(t('A2', 'V2', 'eletrico', 75, 140, RED, 'Fio vermelho (lado A)'));
+      if (p.wires === 3) out.push(t('A2', 'V2', 'eletrico', 80, 140, RED, 'Fio vermelho (lado A)'));
+      out.push(t('B1', 'B1', 'eletrico', p.wires === 2 ? 160 : 120, 140, WHITE, 'Fio branco (lado B)'));
+      if (p.wires === 4) out.push(t('B2', 'B2', 'eletrico', 165, 140, WHITE, 'Fio branco (lado B)'));
+      return out;
+    },
+    internal: (p) => {
+      const l: [string, string][] = [];
+      if (p.wires >= 3) l.push(['A1', 'A2']);
+      if (p.wires === 4) l.push(['B1', 'B2']);
+      return l;
+    },
+    description: 'Pt100/Pt1000 α 0,00385. Vermelhos = lado A, brancos = lado B.',
+  },
+  decade: {
+    type: 'decade',
+    name: 'Década resistiva 0–4000 Ω',
+    short: 'Década',
+    category: 'Fontes e acessórios',
+    w: 190,
+    h: 130,
+    defaults: () => ({ ohms: 100 }),
+    terminals: () => [
+      t('a', 'A', 'eletrico', 55, 130, RED, 'Borne A da década'),
+      t('b', 'B', 'eletrico', 135, 130, BLACK, 'Borne B da década'),
+    ],
+    description: 'Resistência ajustável para testar a entrada Ω/RTD.',
+  },
+  smartProbe: {
+    type: 'smartProbe',
+    name: 'Smart Probe (Pt100 de referência)',
+    short: 'Smart Probe',
+    category: 'Sensores',
+    w: 170,
+    h: 120,
+    defaults: () => ({ coefs: { A: 3.9083e-3, B: -5.775e-7, C: -4.183e-12, R0: 100.012 }, inOven: true }),
+    terminals: () => [t('plug', 'Plugue', 'plugSmartProbe', 85, 120, PLUG, 'Plugue da Smart Probe (vai no topo do CAPPO)')],
+    description: 'Sonda de referência com coeficientes de certificado. Plugue no conector do topo.',
+  },
+  txTemp: {
+    type: 'txTemp',
+    name: 'Transmissor de temperatura 4–20 mA',
+    short: 'TT',
+    category: 'Transmissores e campo',
+    w: 210,
+    h: 170,
+    defaults: () => ({ input: 'TC', tcType: 'K', lo: 0, hi: 500, zeroErr: 0.06, spanErr: -0.09 }),
+    terminals: (p) => [
+      t('+', 'LOOP +', 'eletrico', 40, 170, RED, 'Loop + (alimentação 4–20 mA)'),
+      t('-', 'LOOP −', 'eletrico', 85, 170, BLACK, 'Loop − (4–20 mA)'),
+      t('i+', p.input === 'TC' ? 'TC +' : 'RTD A', 'eletrico', 135, 170, p.input === 'TC' ? WHITE : RED, 'Entrada do sensor +'),
+      t('i-', p.input === 'TC' ? 'TC −' : 'RTD B', 'eletrico', 180, 170, p.input === 'TC' ? RED : WHITE, 'Entrada do sensor −'),
+    ],
+    description: 'Transmissor a 2 fios. Vem com erro de zero e span para você ajustar.',
+  },
+  txPress: {
+    type: 'txPress',
+    name: 'Transmissor de pressão 0–10 bar',
+    short: 'PT',
+    category: 'Transmissores e campo',
+    w: 190,
+    h: 170,
+    defaults: () => ({ lo: 0, hi: 10, zeroErr: 0.04, spanErr: -0.06 }),
+    terminals: () => [
+      t('+', 'LOOP +', 'eletrico', 45, 170, RED, 'Loop + (4–20 mA)'),
+      t('-', 'LOOP −', 'eletrico', 95, 170, BLACK, 'Loop − (4–20 mA)'),
+      t('p', 'Tomada', 'pneumatico', 155, 170, HOSE, 'Tomada de pressão'),
+    ],
+    description: 'Transmissor 4–20 mA a 2 fios com tomada pneumática.',
+  },
+  indicator: {
+    type: 'indicator',
+    name: 'Indicador de temperatura de painel',
+    short: 'TI',
+    category: 'Transmissores e campo',
+    w: 190,
+    h: 130,
+    defaults: () => ({ input: 'Pt100', tcType: 'K' }),
+    terminals: (p) => [
+      t('i+', p.input === 'TC' ? 'TC +' : 'RTD A', 'eletrico', 65, 130, p.input === 'TC' ? WHITE : RED, 'Entrada do sensor +'),
+      t('i-', p.input === 'TC' ? 'TC −' : 'RTD B', 'eletrico', 125, 130, p.input === 'TC' ? RED : WHITE, 'Entrada do sensor −'),
+    ],
+    description: 'Indicador alimentado pela rede; entrada TC ou Pt100 a 2 fios.',
+  },
+  valve: {
+    type: 'valve',
+    name: 'Válvula com posicionador 4–20 mA',
+    short: 'Válvula',
+    category: 'Transmissores e campo',
+    w: 170,
+    h: 200,
+    defaults: () => ({ position: 0 }),
+    terminals: () => [
+      t('+', '+', 'eletrico', 55, 200, RED, 'Posicionador + (4–20 mA)'),
+      t('-', '−', 'eletrico', 115, 200, BLACK, 'Posicionador − (4–20 mA)'),
+    ],
+    description: 'Recebe 4–20 mA: 4 mA = fechada, 20 mA = aberta.',
+  },
+  supply24: {
+    type: 'supply24',
+    name: 'Fonte 24 Vdc externa',
+    short: 'Fonte 24 V',
+    category: 'Fontes e acessórios',
+    w: 160,
+    h: 120,
+    defaults: () => ({ on: true }),
+    terminals: () => [
+      t('+', '+24V', 'eletrico', 50, 120, RED, 'Saída +24 V'),
+      t('-', '0V', 'eletrico', 110, 120, BLACK, 'Saída 0 V (−)'),
+    ],
+    description: 'Fonte para loop ativo, limitada em 100 mA.',
+  },
+  turbine: {
+    type: 'turbine',
+    name: 'Medidor de vazão tipo turbina',
+    short: 'Turbina',
+    category: 'Transmissores e campo',
+    w: 200,
+    h: 130,
+    defaults: () => ({ flow: 36, kFactor: 36 }),
+    terminals: () => [
+      t('+', 'PULSO +', 'eletrico', 70, 130, RED, 'Saída de pulsos +'),
+      t('-', 'PULSO −', 'eletrico', 130, 130, BLACK, 'Saída de pulsos −'),
+    ],
+    description: 'Gera frequência proporcional à vazão (K = pulsos por litro).',
+  },
+  pump: {
+    type: 'pump',
+    name: 'Bomba manual de pressão',
+    short: 'Bomba',
+    category: 'Pressão',
+    w: 220,
+    h: 210,
+    defaults: () => ({ pressure: 0, target: 0, leak: false }),
+    terminals: () => [
+      t('p1', 'Saída 1', 'pneumatico', 70, 210, HOSE, 'Saída de pressão 1'),
+      t('p2', 'Saída 2', 'pneumatico', 150, 210, HOSE, 'Saída de pressão 2'),
+    ],
+    internal: () => [['p1', 'p2']],
+    description: 'Gera de −0,9 a 25 bar. As duas saídas estão na mesma câmara.',
+  },
+  cpModule: {
+    type: 'cpModule',
+    name: 'Módulo de pressão CP',
+    short: 'Módulo CP',
+    category: 'Pressão',
+    w: 150,
+    h: 130,
+    defaults: () => ({ fs: 20 }),
+    terminals: () => [
+      t('plug', 'Cabo', 'plugCP', 45, 0, PLUG, 'Plugue do módulo (vai no CP1 ou CP2 do CAPPO)'),
+      t('p', 'Tomada', 'pneumatico', 105, 130, HOSE, 'Tomada de pressão do módulo'),
+    ],
+    description: 'Módulo de referência de pressão; liga no CP1 ou CP2.',
+  },
+  pswitch: {
+    type: 'pswitch',
+    name: 'Pressostato',
+    short: 'Pressostato',
+    category: 'Pressão',
+    w: 180,
+    h: 140,
+    defaults: () => ({ close: 6.0, open: 5.5, closed: false }),
+    terminals: () => [
+      t('C', 'C', 'eletrico', 40, 140, BLACK, 'Contato comum (C)'),
+      t('NA', 'NA', 'eletrico', 90, 140, BLACK, 'Contato normalmente aberto (NA)'),
+      t('p', 'Tomada', 'pneumatico', 145, 140, HOSE, 'Tomada de pressão'),
+    ],
+    description: 'Contato NA fecha ao subir e abre ao descer (histerese).',
+  },
+  charger: {
+    type: 'charger',
+    name: 'Carregador 9 V / 1 A (USB)',
+    short: 'Carregador',
+    category: 'Fontes e acessórios',
+    w: 140,
+    h: 100,
+    defaults: () => ({}),
+    terminals: () => [t('plug', 'USB-B', 'plugUSB', 70, 0, PLUG, 'Plugue USB-B (lateral do CAPPO)')],
+    description: 'Carrega a bateria do CAPPO; aparece "P" no ícone.',
+  },
+};
+
+export function specOf<K extends DeviceType>(type: K): DeviceSpec<K> {
+  return SPECS[type] as DeviceSpec<K>;
+}
+
+export function terminalsOf(d: Device): Terminal[] {
+  const spec = specOf(d.type) as DeviceSpec;
+  return spec.terminals(d.props as never).map((def) => ({ ...def, ref: `${d.id}:${def.id}`, deviceId: d.id }));
+}
+
+export function internalLinks(d: Device): [string, string][] {
+  const spec = specOf(d.type) as DeviceSpec;
+  return (spec.internal?.(d.props as never) ?? []).map(([a, b]) => [`${d.id}:${a}`, `${d.id}:${b}`]);
+}
+
+export function makeDevice<K extends DeviceType>(type: K, id: string, x: number, y: number): Device {
+  return { id, type, x, y, props: specOf(type).defaults() } as Device;
+}
+
+export const splitRef = (ref: string): [string, string] => {
+  const i = ref.indexOf(':');
+  return [ref.slice(0, i), ref.slice(i + 1)];
+};
+
+export const CAPPO_ID = 'cappo';
+export const C = (tid: string) => `${CAPPO_ID}:${tid}`;
+
+/** Compatibilidade entre tipos de borne. */
+export function compatible(a: TerminalKind, b: TerminalKind): boolean {
+  return a === b;
+}
+
+export const CVD_DEFAULT = CVD_IEC;
