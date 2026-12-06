@@ -72,7 +72,7 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   oven: {
     type: 'oven',
     name: 'Forno / banho de calibração',
-    short: 'Forno',
+    short: 'Forno de calibração',
     category: 'Fontes e acessórios',
     w: 220,
     h: 200,
@@ -83,7 +83,7 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   tc: {
     type: 'tc',
     name: 'Termopar (ANSI)',
-    short: 'Termopar',
+    short: 'Sensor termopar (ANSI)',
     category: 'Sensores',
     w: 170,
     h: 165,
@@ -97,17 +97,17 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   rtd: {
     type: 'rtd',
     name: 'Termorresistência (ASTM E1137)',
-    short: 'RTD',
+    short: 'Sensor Pt100 (termorresistência)',
     category: 'Sensores',
     w: 190,
-    h: 185,
+    h: 197,
     defaults: () => ({ element: 'Pt100', wires: 4, grade: 'A', inOven: true }),
     terminals: (p) => {
-      const out: TerminalDef[] = [t('A1', 'V1', 'eletrico', 30, 185, RED, 'Fio vermelho (lado A)')];
-      if (p.wires === 4) out.push(t('A2', 'V2', 'eletrico', 75, 185, RED, 'Fio vermelho (lado A)'));
-      if (p.wires === 3) out.push(t('A2', 'V2', 'eletrico', 80, 185, RED, 'Fio vermelho (lado A)'));
-      out.push(t('B1', 'B1', 'eletrico', p.wires === 2 ? 160 : 120, 185, WHITE, 'Fio branco (lado B)'));
-      if (p.wires === 4) out.push(t('B2', 'B2', 'eletrico', 165, 185, WHITE, 'Fio branco (lado B)'));
+      const out: TerminalDef[] = [t('A1', 'V1', 'eletrico', 30, 197, RED, 'Fio vermelho (lado A)')];
+      if (p.wires === 4) out.push(t('A2', 'V2', 'eletrico', 75, 197, RED, 'Fio vermelho (lado A)'));
+      if (p.wires === 3) out.push(t('A2', 'V2', 'eletrico', 80, 197, RED, 'Fio vermelho (lado A)'));
+      out.push(t('B1', 'B1', 'eletrico', p.wires === 2 ? 160 : 120, 197, WHITE, 'Fio branco (lado B)'));
+      if (p.wires === 4) out.push(t('B2', 'B2', 'eletrico', 165, 197, WHITE, 'Fio branco (lado B)'));
       return out;
     },
     internal: (p) => {
@@ -121,47 +121,47 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   decade: {
     type: 'decade',
     name: 'Década resistiva 0–4000 Ω',
-    short: 'Década',
+    short: 'Década resistiva',
     category: 'Fontes e acessórios',
     w: 190,
-    h: 130,
+    h: 198,
     defaults: () => ({ ohms: 100 }),
     terminals: () => [
-      t('a', 'A', 'eletrico', 55, 130, RED, 'Borne A da década'),
-      t('b', 'B', 'eletrico', 135, 130, BLACK, 'Borne B da década'),
+      t('a', 'A', 'eletrico', 55, 198, RED, 'Borne A da década'),
+      t('b', 'B', 'eletrico', 135, 198, BLACK, 'Borne B da década'),
     ],
     description: 'Resistência ajustável para testar a entrada Ω/RTD.',
   },
   smartProbe: {
     type: 'smartProbe',
     name: 'Smart Probe (Pt100 de referência)',
-    short: 'Smart Probe',
+    short: 'Smart Probe (Pt100 de referência)',
     category: 'Sensores',
-    w: 170,
-    h: 135,
+    w: 200,
+    h: 150,
     defaults: () => ({ coefs: { A: 3.9083e-3, B: -5.775e-7, C: -4.183e-12, R0: 100.012 }, inOven: true }),
     terminals: () => [
-      t('plug', 'Plugue', 'plugSmartProbe', 85, 135, PLUG, 'Plugue da Smart Probe (vai no topo do CAPPO)'),
+      t('plug', 'Plugue', 'plugSmartProbe', 85, 150, PLUG, 'Plugue da Smart Probe (vai no topo do CAPPO)'),
     ],
     description: 'Sonda de referência com coeficientes de certificado. Plugue no conector do topo.',
   },
   txTemp: {
     type: 'txTemp',
     name: 'Transmissor de temperatura 4–20 mA',
-    short: 'TT',
+    short: 'Transmissor de temperatura (TT)',
     category: 'Transmissores e campo',
     w: 210,
-    h: 220,
+    h: 232,
     defaults: () => ({ input: 'TC', tcType: 'K', lo: 0, hi: 500, zeroErr: 0.06, spanErr: -0.09 }),
     terminals: (p) => [
-      t('+', 'LOOP +', 'eletrico', 40, 220, RED, 'Loop + (alimentação 4–20 mA)'),
-      t('-', 'LOOP −', 'eletrico', 85, 220, BLACK, 'Loop − (4–20 mA)'),
+      t('+', 'LOOP +', 'eletrico', 40, 232, RED, 'Loop + (alimentação 4–20 mA)'),
+      t('-', 'LOOP −', 'eletrico', 85, 232, BLACK, 'Loop − (4–20 mA)'),
       t(
         'i+',
         p.input === 'TC' ? 'TC +' : 'RTD A',
         'eletrico',
         135,
-        220,
+        232,
         p.input === 'TC' ? WHITE : RED,
         'Entrada do sensor +',
       ),
@@ -170,7 +170,7 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
         p.input === 'TC' ? 'TC −' : 'RTD B',
         'eletrico',
         180,
-        220,
+        232,
         p.input === 'TC' ? RED : WHITE,
         'Entrada do sensor −',
       ),
@@ -180,22 +180,22 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   txPress: {
     type: 'txPress',
     name: 'Transmissor de pressão 0–10 bar',
-    short: 'PT',
+    short: 'Transmissor de pressão (PT)',
     category: 'Transmissores e campo',
     w: 190,
-    h: 170,
+    h: 182,
     defaults: () => ({ lo: 0, hi: 10, zeroErr: 0.04, spanErr: -0.06 }),
     terminals: () => [
-      t('+', 'LOOP +', 'eletrico', 45, 170, RED, 'Loop + (4–20 mA)'),
-      t('-', 'LOOP −', 'eletrico', 95, 170, BLACK, 'Loop − (4–20 mA)'),
-      t('p', 'Tomada', 'pneumatico', 155, 170, HOSE, 'Tomada de pressão'),
+      t('+', 'LOOP +', 'eletrico', 45, 182, RED, 'Loop + (4–20 mA)'),
+      t('-', 'LOOP −', 'eletrico', 95, 182, BLACK, 'Loop − (4–20 mA)'),
+      t('p', 'Tomada', 'pneumatico', 155, 182, HOSE, 'Tomada de pressão'),
     ],
     description: 'Transmissor 4–20 mA a 2 fios com tomada pneumática.',
   },
   indicator: {
     type: 'indicator',
     name: 'Indicador de temperatura de painel',
-    short: 'TI',
+    short: 'Indicador de temperatura (TI)',
     category: 'Transmissores e campo',
     w: 190,
     h: 130,
@@ -225,7 +225,7 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   valve: {
     type: 'valve',
     name: 'Válvula com posicionador 4–20 mA',
-    short: 'Válvula',
+    short: 'Válvula com posicionador',
     category: 'Transmissores e campo',
     w: 170,
     h: 205,
@@ -239,21 +239,21 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   supply24: {
     type: 'supply24',
     name: 'Fonte 24 Vdc externa',
-    short: 'Fonte 24 V',
+    short: 'Fonte de alimentação 24 Vdc',
     category: 'Fontes e acessórios',
-    w: 160,
-    h: 120,
+    w: 190,
+    h: 132,
     defaults: () => ({ on: true }),
     terminals: () => [
-      t('+', '+24V', 'eletrico', 50, 120, RED, 'Saída +24 V'),
-      t('-', '0V', 'eletrico', 110, 120, BLACK, 'Saída 0 V (−)'),
+      t('+', '+24V', 'eletrico', 50, 132, RED, 'Saída +24 V'),
+      t('-', '0V', 'eletrico', 110, 132, BLACK, 'Saída 0 V (−)'),
     ],
     description: 'Fonte para loop ativo, limitada em 100 mA.',
   },
   turbine: {
     type: 'turbine',
     name: 'Medidor de vazão tipo turbina',
-    short: 'Turbina',
+    short: 'Medidor de vazão tipo turbina',
     category: 'Transmissores e campo',
     w: 200,
     h: 170,
@@ -267,7 +267,7 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   pump: {
     type: 'pump',
     name: 'Bomba manual de pressão',
-    short: 'Bomba',
+    short: 'Bomba manual de pressão',
     category: 'Pressão',
     w: 220,
     h: 245,
@@ -282,7 +282,7 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   cpModule: {
     type: 'cpModule',
     name: 'Módulo de pressão CP',
-    short: 'Módulo CP',
+    short: 'Módulo de pressão CP',
     category: 'Pressão',
     w: 150,
     h: 130,
@@ -296,7 +296,7 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   pswitch: {
     type: 'pswitch',
     name: 'Pressostato',
-    short: 'Pressostato',
+    short: 'Pressostato (chave de pressão)',
     category: 'Pressão',
     w: 180,
     h: 165,
@@ -311,10 +311,10 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   charger: {
     type: 'charger',
     name: 'Carregador 9 V / 1 A (USB)',
-    short: 'Carregador',
+    short: 'Carregador USB 9 V',
     category: 'Fontes e acessórios',
-    w: 140,
-    h: 100,
+    w: 170,
+    h: 112,
     defaults: () => ({}),
     terminals: () => [t('plug', 'USB-B', 'plugUSB', 70, 0, PLUG, 'Plugue USB-B (lateral do CAPPO)')],
     description: 'Carrega a bateria do CAPPO; aparece "P" no ícone.',

@@ -100,7 +100,7 @@ function DeviceFrame({ d }: { d: Device }) {
             onPointerUp={onUp}
             onPointerCancel={onUp}
           >
-            {spec.short}
+            <span className="nm">{spec.short}</span>
             <button
               className="x"
               aria-label={`Remover ${spec.name}`}

@@ -360,8 +360,9 @@ select:focus-visible,
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
-  padding: 0 4px 0 10px;
+  min-height: 30px;
+  padding: 3px 4px 3px 10px;
+  line-height: 1.15;
   border-radius: 12px 12px 0 0;
   background: #39404f;
   color: #fff;
@@ -370,7 +371,13 @@ select:focus-visible,
   cursor: move;
   user-select: none;
 }
+.dev-head .nm {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .dev-head .x {
+  flex: none;
   margin-left: auto;
   width: 30px;
   height: 26px;
