@@ -8,11 +8,14 @@ import { DeviceBody } from './devices/Bodies';
 const MIN_K = 0.25;
 const MAX_K = 2.5;
 
-function wirePath(ax: number, ay: number, bx: number, by: number): string {
+/** Bézier do cabo. Pontas em bornes do CAPPO (no topo do aparelho) saem para cima. */
+function wirePath(ax: number, ay: number, bx: number, by: number, upA = false, upB = false): string {
   const dist = Math.hypot(bx - ax, by - ay);
   const sag = Math.min(180, 30 + dist * 0.28);
-  return `M${ax},${ay} C${ax},${ay + sag} ${bx},${by + sag} ${bx},${by}`;
+  const up = Math.min(160, 70 + dist * 0.15);
+  return `M${ax},${ay} C${ax},${upA ? ay - up : ay + sag} ${bx},${upB ? by - up : by + sag} ${bx},${by}`;
 }
+const upward = (t: Terminal) => t.deviceId === CAPPO_ID && t.kind === 'eletrico';
 
 function wireColor(w: Wire, terms: Map<string, Terminal>): { c: string; width: number } {
   if (w.kind === 'mangueira') return { c: '#5b7fa6', width: 9 };
@@ -321,7 +324,7 @@ export function Bench() {
             const a = terms.get(w.a);
             const b = terms.get(w.b);
             if (!a || !b) return null;
-            const d = wirePath(a.wx, a.wy, b.wx, b.wy);
+            const d = wirePath(a.wx, a.wy, b.wx, b.wy, upward(a), upward(b));
             const { c, width } = wireColor(w, terms);
             const isSel = w.id === selectedWire;
             return (
@@ -362,7 +365,7 @@ export function Bench() {
           })}
           {pend && mouse && (
             <path
-              d={wirePath(pend.wx, pend.wy, mouse.x, mouse.y)}
+              d={wirePath(pend.wx, pend.wy, mouse.x, mouse.y, upward(pend))}
               stroke="#333"
               strokeWidth={3}
               strokeDasharray="8 6"

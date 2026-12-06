@@ -231,7 +231,7 @@ function Ramp() {
     <>
       <Title>AUTORAMPA</Title>
       <Rows rows={rows} />
-      <div style={{ fontSize: 10.5, padding: '0 10px', color: '#333' }}>
+      <div style={{ fontSize: 10.5, padding: '0 10px', color: '#bbb' }}>
         {r.start}→{r.end} {u} em {steps} steps · ciclo ≈ {cycleTime} s · total ≈ {cycleTime * r.cycles} s
       </div>
     </>

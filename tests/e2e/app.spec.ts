@@ -31,8 +31,10 @@ async function backHome(page: Page) {
     if (id === 'home') return;
     const esc = screen(page).getByRole('button', { name: 'ESC', exact: true });
     const back = screen(page).locator('.s-title .back');
+    const sair = screen(page).getByRole('button', { name: 'Sair', exact: true });
     if (await esc.count()) await esc.first().click();
     else if (await back.count()) await back.first().click();
+    else if (await sair.count()) await sair.first().click();
     else if (id === 'graph') await screen(page).getByRole('button', { name: 'BACK' }).click();
     else if (id === 'help') await screen(page).getByRole('button', { name: 'Home' }).click();
     else break;
@@ -44,7 +46,8 @@ test('HTML único abre offline, liga o CAPPO e não há erros no console', async
   await fresh(page);
   await expect(page.getByRole('heading', { name: /Simulador CAPPO 200/ })).toBeVisible();
   await powerOn(page);
-  await expect(screen(page).getByText('ECIL CAPPO 200')).toBeVisible();
+  await expect(screen(page).getByRole('button', { name: 'Editar cabeçalho' })).toHaveText('CAPPO 200');
+  await expect(screen(page)).toBeVisible();
   // desligar
   await page.getByTestId('power').click();
   await expect(screen(page).getByText('DESLIGANDO O INSTRUMENTO')).toBeVisible();
@@ -143,7 +146,7 @@ test('todos os ícones dos menus navegam sem erro no console', async ({ page }) 
       }
     }
   }
-  expect(n).toBe(12 + 14 + 16);
+  expect(n).toBe(12 + 14 + 14);
   // ajuda por toque longo
   await screen(page).locator('.s-foot').getByRole('button', { name: 'CONFIG' }).click();
   await screen(page).locator('[data-icon="cfg:colors"]').hover();
@@ -166,22 +169,22 @@ test('proteção por senha bloqueia ícone @mobile', async ({ page }) => {
   for (const k of '1234') await screen(page).getByRole('button', { name: k, exact: true }).click();
   await screen(page).getByRole('button', { name: 'Confirmar (E)' }).click();
   await screen(page)
-    .getByRole('button', { name: /E · Termopar/ })
+    .getByRole('button', { name: /E · TERMOPAR/i })
     .click();
-  await expect(screen(page).getByRole('button', { name: /E · Termopar/ })).toContainText('BLOQ');
+  await expect(screen(page).getByRole('button', { name: /E · TERMOPAR/i })).toContainText('BLOQ');
   // ícone bloqueado mostra "ÍCONE PROTEGIDO"
   await screen(page).locator('.s-title .back').click();
-  await screen(page).locator('.s-title .back').click();
+  await screen(page).getByRole('button', { name: 'Sair', exact: true }).click();
   await screen(page).locator('.s-foot').getByRole('button', { name: 'ENTRADA' }).click();
   await screen(page).locator('[data-icon="in:tc"]').click();
   await expect(screen(page).getByRole('status')).toHaveText('ÍCONE PROTEGIDO');
-  await screen(page).getByRole('button', { name: 'VOLTAR' }).click();
+  await screen(page).getByRole('button', { name: 'Sair', exact: true }).click();
   await screen(page).locator('.s-foot').getByRole('button', { name: 'CONFIG' }).click();
   await screen(page).getByRole('button', { name: 'Próxima página' }).click();
   await screen(page).locator('[data-icon="cfg:protection"]').click();
   for (const k of '1234') await screen(page).getByRole('button', { name: k, exact: true }).click();
   await screen(page).getByRole('button', { name: 'Confirmar (E)' }).click();
-  await expect(screen(page).getByRole('button', { name: /E · Termopar/ })).toContainText('BLOQ');
+  await expect(screen(page).getByRole('button', { name: /E · TERMOPAR/i })).toContainText('BLOQ');
 });
 
 test('layout de celular 390×780: gaveta, cenário e tela do CAPPO @mobile', async ({ page }) => {

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { tr } from '../../engine/cappo';
 import { useApp } from '../../store/store';
+import { Glyph, TcGlyph } from './Icons';
 import { useLongPress } from './useLongPress';
 
 export const useLang = () => useApp((s) => s.cappo.config.lang);
@@ -61,16 +62,26 @@ export function Dialog({
 }) {
   const touch = useApp((s) => s.touch);
   const pop = useApp((s) => s.pop);
+  const lang = useLang();
   return (
-    <div className="dlg" role="dialog" aria-label="CAPPO 200 ?">
-      <h2>CAPPO 200 ?</h2>
-      {question && <p>{question}</p>}
-      <div className="opts">
-        {options.map((o, i) => (
-          <button key={o} onClick={() => (touch(), pick(i as 0 | 1))}>
-            {o}
-          </button>
-        ))}
+    <div className="dlg-wrap">
+      <div className="dlg" role="dialog" aria-label="CAPPO 200 ?">
+        <h2>CAPPO 200</h2>
+        <div className="in">
+          <div className="q">
+            <span className="qm" aria-hidden>
+              ?
+            </span>
+            <span>{question ?? tr('selectOpt', lang)}</span>
+          </div>
+          <div className="opts">
+            {options.map((o, i) => (
+              <button key={o} onClick={() => (touch(), pick(i as 0 | 1))}>
+                {o}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
       <button className="s-btn" onClick={() => (touch(), pop())}>
         ESC
@@ -79,8 +90,39 @@ export function Dialog({
   );
 }
 
-export function List({ title, items, pick }: { title: string; items: string[]; pick: (i: number) => void }) {
+/** Lista simples ou, com `icons`, grade de ícones (ex.: tipos de termopar) com "Sair". */
+export function List({
+  title,
+  items,
+  icons,
+  pick,
+}: {
+  title: string;
+  items: string[];
+  icons?: string[];
+  pick: (i: number) => void;
+}) {
   const touch = useApp((s) => s.touch);
+  const home = useApp((s) => s.home);
+  const lang = useLang();
+  if (icons)
+    return (
+      <>
+        <Title>{title}</Title>
+        <div className="s-list icons">
+          {items.map((it, i) => (
+            <button key={it + i} aria-label={it} onClick={() => (touch(), pick(i))}>
+              {icons[i].startsWith('tc:') ? <TcGlyph type={icons[i].slice(3)} /> : <Glyph id={icons[i]} />}
+              {it}
+            </button>
+          ))}
+          <button aria-label={tr('exit', lang)} onClick={() => (touch(), home())}>
+            <Glyph id="exit" />
+            {tr('exit', lang)}
+          </button>
+        </div>
+      </>
+    );
   return (
     <>
       <Title>{title}</Title>
@@ -100,22 +142,17 @@ export function Help({ title, text }: { title: string; text: string }) {
   const touch = useApp((s) => s.touch);
   const lang = useLang();
   return (
-    <div
-      className="msg"
-      style={{ color: '#222', fontWeight: 400, fontSize: 14, justifyContent: 'flex-start', paddingTop: 0 }}
-    >
-      <div className="s-title" style={{ width: 'calc(100% + 20px)', margin: '0 -10px' }}>
-        {tr('help', lang)}: {title}
+    <div className="help">
+      <div className="hh">
+        <span className="ht">CAPPO 200</span>
+        <button className="home" aria-label="Home" onClick={() => (touch(), home())}>
+          ⌂
+        </button>
       </div>
-      <p style={{ lineHeight: 1.4, textAlign: 'left', flex: 1 }}>{text}</p>
-      <button
-        className="s-btn"
-        style={{ fontSize: 20, minWidth: 80, minHeight: 44 }}
-        aria-label="Home"
-        onClick={() => (touch(), home())}
-      >
-        ⌂
-      </button>
+      <h3>
+        {tr('help', lang)}: {title}
+      </h3>
+      <p>{text}</p>
     </div>
   );
 }

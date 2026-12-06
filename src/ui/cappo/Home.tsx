@@ -21,6 +21,7 @@ import { barTo, tempOut } from '../../engine/units';
 import { useApp } from '../../store/store';
 import { SBtn, useLang } from './Common';
 import { editOutputValue } from './flows';
+import { FootIcon } from './Icons';
 
 /** Valor com ruído no último dígito, atualizado ~3×/s (como um display real). */
 function useNoisy(v: number, res: number, active: boolean) {
@@ -218,7 +219,7 @@ export function Home() {
     };
   }
 
-  const hSize = [12, 15, 18, 22][cfg.header.size - 1];
+  const hSize = [18, 24, 30, 36][cfg.header.size - 1];
   const busyRamp = ['SUBIDA', 'PATAMAR_SUP', 'DESCIDA', 'PATAMAR_INF'].includes(s.rt.ramp.phase);
   const zeroBtn = (slot: 'CP1' | 'CP2', r: ChReading | null) => (
     <SBtn
@@ -244,18 +245,14 @@ export function Home() {
     <>
       <div
         className="s-head"
-        style={{
-          background: c565css(hc.bg),
-          color: c565css(hc.text),
-          borderColor: c565css(hc.frame),
-          fontSize: hSize,
-        }}
+        style={{ background: c565css(hc.bg), color: c565css(hc.text), borderColor: c565css(hc.frame) }}
       >
         <span
+          className="ht"
           role="button"
           tabIndex={0}
           aria-label="Editar cabeçalho"
-          style={{ cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', flex: 1 }}
+          style={{ fontSize: hSize }}
           onClick={() =>
             push({
               id: 'alpha',
@@ -272,238 +269,226 @@ export function Home() {
         >
           {cfg.header.text}
         </span>
-        <button
-          className="tri"
-          aria-label="Brilho e volume"
-          aria-expanded={panel}
-          onClick={() => (useApp.getState().touch(), setPanel(!panel))}
-        >
-          {panel ? '▾' : '▸'}
-        </button>
-      </div>
-      {panel && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 34,
-            left: 0,
-            right: 0,
-            zIndex: 4,
-            background: '#f4f2fb',
-            borderBottom: '2px solid #4b1f8c',
-            padding: 6,
-            fontSize: 12,
-          }}
-        >
-          {(
-            [
-              ['brightness', tr('brightness', lang)],
-              ['volume', tr('volume', lang)],
-            ] as const
-          ).map(([k, l]) => (
-            <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '3px 0' }}>
-              <b style={{ width: 90 }}>{l}</b>
-              <SBtn onClick={() => setConfig({ [k]: Math.max(k === 'brightness' ? 10 : 0, cfg[k] - 10) })}>
-                −
-              </SBtn>
-              <div style={{ flex: 1, height: 10, background: '#ccd', borderRadius: 5 }}>
-                <div
-                  style={{ width: `${cfg[k]}%`, height: '100%', background: '#4b1f8c', borderRadius: 5 }}
-                />
-              </div>
-              <SBtn onClick={() => setConfig({ [k]: Math.min(100, cfg[k] + 10) })}>+</SBtn>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Canal 1 — ENTRADA */}
-      <Box colors={cfg.colors.ch1} testid="ch1">
-        <div className="t1">
-          <span>CH1 · {tr('input', lang)}</span>
-          <span>{ev.ch1.note ?? ''}</span>
-        </div>
-        <div className="t1" style={{ fontSize: 12 }}>
-          {i1}
-        </div>
-        <div className="t2">{i2}</div>
-        <div style={{ color: numCol1 }}>
-          <Big r={ev.ch1} size={compact ? 30 : 38} />
-        </div>
-        {s.input.fn === 'pressure' && <div style={{ textAlign: 'right' }}>{zeroBtn(s.input.cp, ev.ch1)}</div>}
-        {s.input.fn === 'pulse' && (
-          <div style={{ textAlign: 'right' }}>
-            <SBtn onClick={() => setRt({ pulseCount: 0, pulseTimer: 0 })}>{tr('reset', lang)}</SBtn>
-          </div>
-        )}
-        {s.input.fn === 'leak' && (
-          <div style={{ fontSize: 11, display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
-            <SBtn
-              onClick={() =>
-                setRt({
-                  leak:
-                    s.rt.leak.state === 'running'
-                      ? { state: 'idle', remaining: 0, pStart: 0, pEnd: 0 }
-                      : { state: 'running', remaining: cfg.leakTime, pStart: ev.ch1.base, pEnd: ev.ch1.base },
-                  idle: 0,
-                })
-              }
-            >
-              {s.rt.leak.state === 'running' ? tr('reset', lang) : tr('start', lang)}
-            </SBtn>
-            <span>
-              {tr('remaining', lang)}:{' '}
-              <b>{Math.ceil(s.rt.leak.state === 'idle' ? cfg.leakTime : s.rt.leak.remaining)} s</b>
-            </span>
-            {s.rt.leak.state !== 'idle' && (
-              <div style={{ width: '100%' }} data-testid="leak-info">
-                {tr('initial', lang)} {formatValue(barOut(s.rt.leak.pStart, s), ev.ch1.res)} ·{' '}
-                {tr('final', lang)} {formatValue(barOut(s.rt.leak.pEnd, s), ev.ch1.res)} · Δ{' '}
-                {formatValue(barOut(s.rt.leak.pEnd - s.rt.leak.pStart, s), ev.ch1.res)} {cfg.pressUnit}
-              </div>
-            )}
-          </div>
-        )}
-      </Box>
-
-      {/* Canal 2 — SAÍDA */}
-      <Box
-        colors={cfg.colors.ch2}
-        testid="ch2"
-        onClick={spec && s.output.fn !== 'autoramp' ? editOutputValue : undefined}
-      >
-        <div className="t1">
-          <span>CH2 · {tr('output', lang)}</span>
-          <span>
-            {ev.ch2?.note ??
-              (s.output.fn === 'ma' && ev.out.loop && !ev.out.loop.closed ? tr('loopOpen', lang) : '')}
-          </span>
-        </div>
-        <div className="t1" style={{ fontSize: 12 }}>
-          {o1}
-        </div>
-        <div className="t2">{o2}</div>
-        {second && ev.ch2 && (
-          <div style={{ color: numCol2 }}>
-            <Big r={ev.ch2} size={28} />
-          </div>
-        )}
-        {outReading && (
-          <div style={{ color: numCol2 }}>
-            <Big r={outReading} size={compact ? 28 : 36} noisy={false} />
-          </div>
-        )}
-        {spec && s.output.fn !== 'autoramp' && (
-          <div className="t2" style={{ textAlign: 'right' }}>
-            {tr('touchToSet', lang)}
-          </div>
-        )}
-        {s.output.fn === 'autoramp' && (
-          <div
-            style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 11 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <SBtn onClick={() => setCappo((c) => (busyRamp ? rampResetS(c) : rampStartS(c)))}>
-              {busyRamp ? tr('reset', lang) : tr('start', lang)}
-            </SBtn>
-            <span>
-              {s.rt.ramp.cycle}/{cfg.ramp.cycles}
-            </span>
-          </div>
-        )}
-        {s.output.fn === 'switch' && (
-          <div style={{ fontSize: 12 }} data-testid="switch-info">
-            <div style={{ fontSize: 26, fontWeight: 800, textAlign: 'right' }}>{s.rt.sw.state}</div>
-            {tr('close', lang)}: {s.rt.sw.closeAt === null ? '—' : formatValue(s.rt.sw.closeAt, ev.ch1.res)} ·{' '}
-            {tr('open', lang)}: {s.rt.sw.openAt === null ? '—' : formatValue(s.rt.sw.openAt, ev.ch1.res)}
-            <br />
-            {tr('hyst', lang)}:{' '}
-            {s.rt.sw.closeAt !== null && s.rt.sw.openAt !== null
-              ? formatValue(s.rt.sw.closeAt - s.rt.sw.openAt, ev.ch1.res)
-              : '—'}{' '}
-            {ev.ch1.unit}
-          </div>
-        )}
-        {second && (
-          <div
-            style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {s.output.fn === 'pressure' && zeroBtn(s.output.cp, ev.ch2)}
-            <SBtn
-              className={'s-btn' + (s.rt.delta ? ' on' : '')}
-              label="Delta CH1 − CH2"
-              onClick={() => setRt({ delta: !s.rt.delta })}
-              help={{ title: 'Δ', text: 'Mostra a diferença CH1 − CH2.' }}
-            >
-              Δ
-            </SBtn>
-            <SBtn
-              label="Gráfico"
-              onClick={() => push({ id: 'graph' })}
-              help={{
-                title: 'Gráfico',
-                text: 'Gráfico de CH1 e CH2 no tempo. RESET, ZOOM+/−, MAX/MIN e BACK.',
-              }}
-            >
-              📈
-            </SBtn>
-          </div>
-        )}
-        {second && s.rt.delta && ev.ch2 && ev.ch1.status === 'ok' && ev.ch2.status === 'ok' && (
-          <div className="s-val" style={{ fontSize: 18 }} data-testid="delta">
-            Δ {formatValue(ev.ch1.value - ev.ch2.value, Math.max(ev.ch1.res, ev.ch2.res))}
-            <span className="u">{ev.ch1.unit}</span>
-          </div>
-        )}
-      </Box>
-
-      <div className="s-foot">
-        <SBtn
-          className=""
-          label={tr('input', lang)}
-          onClick={() => enter('in')}
-          help={{ title: tr('input', lang), text: 'Escolhe a função de medição da ENTRADA (canal 1).' }}
-        >
-          <span className="ico">⇥</span>
-          {tr('input', lang)}
-        </SBtn>
-        <SBtn
-          className=""
-          label={tr('output', lang)}
-          onClick={() => enter('out')}
-          help={{
-            title: tr('output', lang),
-            text: 'Escolhe a função da SAÍDA (canal 2): gerar/simular sinal ou 2ª entrada.',
-          }}
-        >
-          <span className="ico">↦</span>
-          {tr('output', lang)}
-        </SBtn>
-        <SBtn
-          className=""
-          label={tr('config', lang)}
-          onClick={() => enter('cfg')}
-          help={{ title: tr('config', lang), text: 'Configurações do instrumento.' }}
-        >
-          <span className="ico">⚙</span>
-          {tr('config', lang)}
-        </SBtn>
         <div
           className="bat"
           aria-label={`Bateria ${s.rt.battery.toFixed(2)} V${charging ? ', carregando' : ''}`}
         >
+          {charging && <b style={{ color: '#3cc84a' }}>P</b>}
           <div className="cell">
             <div
               className="lvl"
-              style={{ width: `${pct * 100}%`, background: pct < 0.2 ? '#c62828' : '#1a3' }}
+              style={{ width: `${pct * 100}%`, background: pct < 0.2 ? '#e53935' : '#3cc84a' }}
             />
           </div>
-          {s.rt.battery.toFixed(2)}V{charging ? ' P' : ''}
+          {s.rt.battery.toFixed(2)}V
         </div>
+      </div>
+      <button
+        className="s-tri"
+        aria-label="Brilho e volume"
+        aria-expanded={panel}
+        onClick={() => (useApp.getState().touch(), setPanel(!panel))}
+      >
+        {panel ? '▸' : '◂'}
+      </button>
+      {panel && (
+        <div className="s-panel">
+          {(
+            [
+              ['brightness', '☀', tr('brightness', lang)],
+              ['volume', '🔊', tr('volume', lang)],
+            ] as const
+          ).flatMap(([k, ic, l]) =>
+            ([-1, 1] as const).map((d) => (
+              <SBtn
+                key={k + d}
+                className=""
+                label={`${l} ${d < 0 ? '−' : '+'}`}
+                onClick={() =>
+                  setConfig({
+                    [k]: Math.max(k === 'brightness' ? 10 : 0, Math.min(100, cfg[k] + d * 10)),
+                  })
+                }
+              >
+                <b>
+                  {ic}
+                  {d < 0 ? '−' : '+'}
+                </b>
+                <span className="lv">{cfg[k]}%</span>
+              </SBtn>
+            )),
+          )}
+        </div>
+      )}
+      <div className="s-boxes">
+        {/* Canal 1 — ENTRADA */}
+        <Box colors={cfg.colors.ch1} testid="ch1">
+          <div className="t0">
+            <span>{cap(tr('input', lang))}</span>
+            <small>{ev.ch1.note ?? ''}</small>
+          </div>
+          <div className="t1">
+            {i1}
+            {i2 ? `  ${i2}` : ''}
+          </div>
+          <div style={{ color: numCol1, marginTop: 'auto' }}>
+            <Big r={ev.ch1} size={compact ? 28 : 36} />
+          </div>
+          {s.input.fn === 'pressure' && <div className="row">{zeroBtn(s.input.cp, ev.ch1)}</div>}
+          {s.input.fn === 'pulse' && (
+            <div className="row">
+              <SBtn onClick={() => setRt({ pulseCount: 0, pulseTimer: 0 })}>{tr('reset', lang)}</SBtn>
+            </div>
+          )}
+          {s.input.fn === 'leak' && (
+            <div style={{ fontSize: 11, display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+              <SBtn
+                onClick={() =>
+                  setRt({
+                    leak:
+                      s.rt.leak.state === 'running'
+                        ? { state: 'idle', remaining: 0, pStart: 0, pEnd: 0 }
+                        : {
+                            state: 'running',
+                            remaining: cfg.leakTime,
+                            pStart: ev.ch1.base,
+                            pEnd: ev.ch1.base,
+                          },
+                    idle: 0,
+                  })
+                }
+              >
+                {s.rt.leak.state === 'running' ? tr('reset', lang) : tr('start', lang)}
+              </SBtn>
+              <span>
+                {tr('remaining', lang)}:{' '}
+                <b>{Math.ceil(s.rt.leak.state === 'idle' ? cfg.leakTime : s.rt.leak.remaining)} s</b>
+              </span>
+              {s.rt.leak.state !== 'idle' && (
+                <div style={{ width: '100%' }} data-testid="leak-info">
+                  {tr('initial', lang)} {formatValue(barOut(s.rt.leak.pStart, s), ev.ch1.res)} ·{' '}
+                  {tr('final', lang)} {formatValue(barOut(s.rt.leak.pEnd, s), ev.ch1.res)} · Δ{' '}
+                  {formatValue(barOut(s.rt.leak.pEnd - s.rt.leak.pStart, s), ev.ch1.res)} {cfg.pressUnit}
+                </div>
+              )}
+            </div>
+          )}
+        </Box>
+
+        {/* Canal 2 — SAÍDA */}
+        <Box
+          colors={cfg.colors.ch2}
+          testid="ch2"
+          onClick={spec && s.output.fn !== 'autoramp' ? editOutputValue : undefined}
+        >
+          <div className="t0">
+            <span>{cap(tr('output', lang))}</span>
+            <small>
+              {ev.ch2?.note ??
+                (s.output.fn === 'ma' && ev.out.loop && !ev.out.loop.closed ? tr('loopOpen', lang) : '')}
+            </small>
+          </div>
+          <div className="t1">
+            {o1}
+            {o2 ? `  ${o2}` : ''}
+          </div>
+          {second && ev.ch2 && (
+            <div style={{ color: numCol2, marginTop: 'auto' }}>
+              <Big r={ev.ch2} size={28} />
+            </div>
+          )}
+          {outReading && (
+            <div style={{ color: numCol2, marginTop: 'auto' }}>
+              <Big r={outReading} size={compact ? 26 : 36} noisy={false} />
+            </div>
+          )}
+          {spec && s.output.fn !== 'autoramp' && (
+            <div className="t2" style={{ textAlign: 'right', fontSize: 9 }}>
+              {tr('touchToSet', lang)}
+            </div>
+          )}
+          {s.output.fn === 'autoramp' && (
+            <div
+              style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 11 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <SBtn onClick={() => setCappo((c) => (busyRamp ? rampResetS(c) : rampStartS(c)))}>
+                {busyRamp ? tr('reset', lang) : tr('start', lang)}
+              </SBtn>
+              <span>
+                {s.rt.ramp.cycle}/{cfg.ramp.cycles}
+              </span>
+            </div>
+          )}
+          {s.output.fn === 'switch' && (
+            <div style={{ fontSize: 12 }} data-testid="switch-info">
+              <div style={{ fontSize: 26, fontWeight: 800, textAlign: 'right' }}>{s.rt.sw.state}</div>
+              {tr('close', lang)}: {s.rt.sw.closeAt === null ? '—' : formatValue(s.rt.sw.closeAt, ev.ch1.res)}{' '}
+              · {tr('open', lang)}: {s.rt.sw.openAt === null ? '—' : formatValue(s.rt.sw.openAt, ev.ch1.res)}
+              <br />
+              {tr('hyst', lang)}:{' '}
+              {s.rt.sw.closeAt !== null && s.rt.sw.openAt !== null
+                ? formatValue(s.rt.sw.closeAt - s.rt.sw.openAt, ev.ch1.res)
+                : '—'}{' '}
+              {ev.ch1.unit}
+            </div>
+          )}
+          {second && (
+            <div
+              style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {s.output.fn === 'pressure' && zeroBtn(s.output.cp, ev.ch2)}
+              <SBtn
+                className={'s-btn' + (s.rt.delta ? ' on' : '')}
+                label="Delta CH1 − CH2"
+                onClick={() => setRt({ delta: !s.rt.delta })}
+                help={{ title: 'Δ', text: 'Mostra a diferença CH1 − CH2.' }}
+              >
+                Δ
+              </SBtn>
+              <SBtn
+                label="Gráfico"
+                onClick={() => push({ id: 'graph' })}
+                help={{
+                  title: 'Gráfico',
+                  text: 'Gráfico de CH1 e CH2 no tempo. RESET, ZOOM+/−, MAX/MIN e BACK.',
+                }}
+              >
+                📈
+              </SBtn>
+            </div>
+          )}
+          {second && s.rt.delta && ev.ch2 && ev.ch1.status === 'ok' && ev.ch2.status === 'ok' && (
+            <div className="s-val" style={{ fontSize: 18 }} data-testid="delta">
+              Δ {formatValue(ev.ch1.value - ev.ch2.value, Math.max(ev.ch1.res, ev.ch2.res))}
+              <span className="u">{ev.ch1.unit}</span>
+            </div>
+          )}
+        </Box>
+      </div>
+
+      <div className="s-foot">
+        {(
+          [
+            ['in', tr('input', lang), 'Escolhe a função de medição da ENTRADA (canal 1).'],
+            [
+              'out',
+              tr('output', lang),
+              'Escolhe a função da SAÍDA (canal 2): gerar/simular sinal ou 2ª entrada.',
+            ],
+            ['cfg', tr('config', lang), 'Configurações do instrumento.'],
+          ] as const
+        ).map(([k, l, help]) => (
+          <SBtn key={k} className="" label={l} onClick={() => enter(k)} help={{ title: l, text: help }}>
+            <FootIcon kind={k} />
+            {cap(l)}
+          </SBtn>
+        ))}
       </div>
     </>
   );
 }
 
+const cap = (t: string) => t.charAt(0) + t.slice(1).toLowerCase();
 const barOut = (bar: number, s: CappoState) => barTo(bar, s.config.pressUnit);

@@ -1,6 +1,6 @@
 import type { Bench, CappoState } from '../engine/types';
 
-const KEY = 'simulador-cappo-200:v1';
+const KEY = 'simulador-cappo-200:v2';
 
 export interface Saved {
   bench: Bench;

@@ -28,7 +28,7 @@ export type Screen =
   | { id: 'intro' }
   | { id: 'menu'; which: 'in' | 'out' | 'cfg'; page: number }
   | { id: 'dialog'; question?: string; options: [string, string]; pick: (i: 0 | 1) => void }
-  | { id: 'list'; title: string; items: string[]; pick: (i: number) => void }
+  | { id: 'list'; title: string; items: string[]; icons?: string[]; pick: (i: number) => void }
   | {
       id: 'keypad';
       title: string;

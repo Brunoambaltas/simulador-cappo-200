@@ -46,12 +46,12 @@ export function Graph() {
         aria-label="Gráfico CH1 e CH2"
       >
         <g transform="translate(7,4)">
-          <rect width={W} height={H} fill="#fbfbff" stroke="#99a" />
+          <rect width={W} height={H} fill="#000" stroke="#3cc84a" />
           {[0.25, 0.5, 0.75].map((f) => (
-            <line key={f} x1={0} x2={W} y1={H * f} y2={H * f} stroke="#dde" />
+            <line key={f} x1={0} x2={W} y1={H * f} y2={H * f} stroke="#333" />
           ))}
-          <path d={line(1)} stroke="#c62828" strokeWidth={2} fill="none" />
-          <path d={line(2)} stroke="#1f5fd1" strokeWidth={2} fill="none" />
+          <path d={line(1)} stroke="#ff5252" strokeWidth={2} fill="none" />
+          <path d={line(2)} stroke="#3ee8f0" strokeWidth={2} fill="none" />
           <text x={4} y={12} fontSize={10}>
             {formatValue(hi, r)}
           </text>
@@ -61,7 +61,7 @@ export function Graph() {
         </g>
       </svg>
       <div style={{ fontSize: 10.5, padding: '0 8px' }}>
-        <span style={{ color: '#c62828' }}>■ CH1</span> <span style={{ color: '#1f5fd1' }}>■ CH2</span>{' '}
+        <span style={{ color: '#ff5252' }}>■ CH1</span> <span style={{ color: '#3ee8f0' }}>■ CH2</span>{' '}
         {ch1.unit}
         {mm && (
           <div>

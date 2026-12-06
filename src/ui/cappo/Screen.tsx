@@ -7,6 +7,31 @@ import { Home } from './Home';
 import { AlphaKeypad, NumKeypad } from './Keypads';
 import { Menu } from './Menus';
 
+/** Logotipo aproximado (texto listrado em itálico) — não é a marca oficial. */
+function EcilMark() {
+  return (
+    <svg className="ecil" width="190" height="70" viewBox="0 0 190 70" aria-label="ECIL">
+      <defs>
+        <pattern id="bootStripes" width="6" height="6" patternUnits="userSpaceOnUse">
+          <rect width="6" height="3.6" fill="#1f8a3a" />
+        </pattern>
+      </defs>
+      <text
+        x="95"
+        y="60"
+        textAnchor="middle"
+        fontSize="74"
+        fontWeight="900"
+        fontStyle="italic"
+        fontFamily="Arial Black, Arial, sans-serif"
+        fill="url(#bootStripes)"
+      >
+        ECIL
+      </text>
+    </svg>
+  );
+}
+
 function Boot() {
   const setRt = useApp((s) => s.setRt);
   const push = useApp((s) => s.push);
@@ -17,14 +42,16 @@ function Boot() {
       aria-label="Tela de abertura: toque para iniciar"
       onClick={() => (touch(), setRt({ power: 'on' }))}
     >
-      <div className="logo">ECIL</div>
-      <div style={{ fontSize: 26, fontWeight: 800, color: '#4b1f8c' }}>CAPPO 200</div>
-      <div style={{ fontSize: 12 }}>Multicalibrador · versão {VERSION}</div>
+      <EcilMark />
+      <div className="tag">temperatura industrial</div>
+      <div className="model">
+        CAPPO<b>200</b>
+      </div>
       <span
         role="button"
         tabIndex={0}
-        className="s-btn"
-        style={{ display: 'inline-grid', placeItems: 'center', minWidth: 80 }}
+        aria-label="Info"
+        className="info"
         onClick={(e) => {
           e.stopPropagation();
           touch();
@@ -32,9 +59,10 @@ function Boot() {
           push({ id: 'intro' });
         }}
       >
-        Info
+        i
       </span>
-      <div style={{ fontSize: 11, opacity: 0.7, marginTop: 20 }}>toque para continuar</div>
+      <div className="il">Info</div>
+      <div className="foot">{`CP200 -   0   V${VERSION}`}</div>
     </button>
   );
 }
@@ -42,11 +70,8 @@ function Boot() {
 function Intro() {
   const pop = useApp((s) => s.pop);
   return (
-    <div
-      className="msg"
-      style={{ color: '#222', fontWeight: 400, fontSize: 13, textAlign: 'left', alignItems: 'stretch' }}
-    >
-      <b style={{ color: '#4b1f8c', fontSize: 16 }}>CAPPO 200 — introdução</b>
+    <div className="msg" style={{ fontWeight: 400, fontSize: 13, textAlign: 'left', alignItems: 'stretch' }}>
+      <b style={{ color: '#3cc84a', fontSize: 16 }}>CAPPO 200 — introdução</b>
       <p style={{ margin: 0 }}>Dois canais isolados:</p>
       <ul style={{ margin: 0, paddingLeft: 18 }}>
         <li>ENTRADA (canal 1): mede TC, RTD, mA, V, Ω, frequência, pulso, pressão e probe.</li>
@@ -83,7 +108,7 @@ export function CappoScreen() {
   if (power === 'shutdown')
     return (
       <div className="scr" data-testid="cappo-screen" data-screen="shutdown">
-        <div className="msg">
+        <div className="msg red">
           <div>{tr('shutdown1', lang)}</div>
           <div>{tr('shutdown2', lang)}</div>
         </div>
@@ -105,7 +130,7 @@ export function CappoScreen() {
       body = <Dialog question={top.question} options={top.options} pick={top.pick} />;
       break;
     case 'list':
-      body = <List title={top.title} items={top.items} pick={top.pick} />;
+      body = <List title={top.title} items={top.items} icons={top.icons} pick={top.pick} />;
       break;
     case 'keypad':
       body = <NumKeypad key={nav.length} {...top} />;

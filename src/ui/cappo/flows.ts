@@ -23,6 +23,15 @@ const ask = (options: [string, string], pick: (i: 0 | 1) => void, question?: str
 const list = (title: string, items: string[], pick: (i: number) => void) =>
   push({ id: 'list', title, items, pick });
 const done = () => S().home();
+/** Seleção do tipo de termopar em grade de ícones coloridos (tela 7.1 do manual). */
+const tcList = (title: string, pick: (i: number) => void) =>
+  push({
+    id: 'list',
+    title,
+    items: TC_TYPES.map((t) => `TIPO ${t}`),
+    icons: TC_TYPES.map((t) => `tc:${t}`),
+    pick,
+  });
 const L = () => S().cappo.config.lang;
 
 export const VR_KEYS: VRange[] = ['mV210', 'mV2100', 'V20'];
@@ -46,15 +55,12 @@ export function selectIn(id: InFn) {
   const title = L() === 'PT' ? item.pt : item.en;
   switch (id) {
     case 'tc':
-      return list(
-        title,
-        TC_TYPES.map((t) => `TIPO ${t}`),
-        (i) =>
-          ask(
-            ['INTERNA', 'EXTERNA'],
-            (j) => (set({ fn: 'tc', tcType: TC_TYPES[i], rj: j ? 'EXT' : 'INT' }), done()),
-            'JUNTA DE REFERÊNCIA',
-          ),
+      return tcList(title, (i) =>
+        ask(
+          ['INTERNA', 'EXTERNA'],
+          (j) => (set({ fn: 'tc', tcType: TC_TYPES[i], rj: j ? 'EXT' : 'INT' }), done()),
+          'JUNTA DE REFERÊNCIA',
+        ),
       );
     case 'rtd':
       return list(title, RTD_CURVES, (i) =>
@@ -134,15 +140,12 @@ export function selectOut(id: OutMenuId) {
         done();
       });
     case 'tc':
-      return list(
-        title,
-        TC_TYPES.map((t) => `TIPO ${t}`),
-        (i) =>
-          ask(
-            ['INTERNA', 'EXTERNA'],
-            (j) => (set({ fn: 'tc', tcType: TC_TYPES[i], rj: j ? 'EXT' : 'INT' }), done()),
-            'JUNTA DE REFERÊNCIA',
-          ),
+      return tcList(title, (i) =>
+        ask(
+          ['INTERNA', 'EXTERNA'],
+          (j) => (set({ fn: 'tc', tcType: TC_TYPES[i], rj: j ? 'EXT' : 'INT' }), done()),
+          'JUNTA DE REFERÊNCIA',
+        ),
       );
     case 'rtd':
       return list(title, RTD_CURVES, (i) => (set({ fn: 'rtd', rtdCurve: RTD_CURVES[i] }), done()));
@@ -179,6 +182,15 @@ export function selectOut(id: OutMenuId) {
 
 export function selectCfg(id: CfgId) {
   if (locked(`cfg:${id}`)) return;
+  if (id === 'probe') {
+    return push({
+      id: 'list',
+      title: 'PROBE',
+      items: S().cappo.config.probes.map((_, i) => `PROBE ${i + 1}`),
+      icons: ['probeCfg', 'probeCfg', 'probeCfg'],
+      pick: (i) => push({ id: 'cfg', page: `probe${i + 1}` as never }),
+    });
+  }
   if (id === 'protection') {
     return askPassword(() => push({ id: 'cfg', page: 'protection' }));
   }

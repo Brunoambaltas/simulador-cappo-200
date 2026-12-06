@@ -142,7 +142,7 @@ export const SCENARIOS: Scenario[] = [
     () => [
       dev('pump', 'pump1', -320, 240, { pressure: 5, target: 5 }),
       dev('txPress', 'pt1', 440, 250),
-      dev('cpModule', 'cp1m', 100, 800, { fs: 20 }),
+      dev('cpModule', 'cp1m', 105, 880, { fs: 20 }),
     ],
     () => [
       w('pump1:p1', 'pt1:p', 'mangueira'),
@@ -219,7 +219,7 @@ export const SCENARIOS: Scenario[] = [
     () => [
       dev('pump', 'pump1', -320, 240),
       dev('pswitch', 'ps1', 450, 280),
-      dev('cpModule', 'cp1m', 100, 800, { fs: 20 }),
+      dev('cpModule', 'cp1m', 105, 880, { fs: 20 }),
     ],
     () => [
       w('pump1:p1', 'ps1:p', 'mangueira'),
@@ -242,7 +242,7 @@ export const SCENARIOS: Scenario[] = [
     ],
     () => [
       dev('pump', 'pump1', -320, 240, { pressure: 10, target: 10, leak: true }),
-      dev('cpModule', 'cp1m', 100, 800, { fs: 20 }),
+      dev('cpModule', 'cp1m', 105, 880, { fs: 20 }),
     ],
     () => [w('pump1:p1', 'cp1m:p', 'mangueira'), w('cp1m:plug', C('cp1'), 'plugue')],
     (s) => withIn({ ...s, config: { ...s.config, leakTime: 30 } }, { fn: 'leak', cp: 'CP1' }),
@@ -297,7 +297,7 @@ export const SCENARIOS: Scenario[] = [
     () => [
       dev('oven', 'oven1', 440, 20, { setpoint: 150, temp: 150 }),
       dev('tc', 'tc1', 470, 290, { tcType: 'K' }),
-      dev('smartProbe', 'sp1', 120, -190),
+      dev('smartProbe', 'sp1', 65, -180),
     ],
     () => [w('tc1:+', C('in2')), w('tc1:-', C('in3')), w('sp1:plug', C('sp'), 'plugue')],
     (s) => {

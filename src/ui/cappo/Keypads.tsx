@@ -4,6 +4,9 @@ import { decimalsOf, formatValue } from '../../engine/format';
 import { useApp } from '../../store/store';
 import { Title, useLang } from './Common';
 
+/** Teclado numérico no estilo do manual: caixa "Limites", visor ciano e teclas verdes.
+ *  "→" move o cursor entre os dígitos (o primeiro toque carrega o valor atual para edição);
+ *  digitar com o cursor sobre um dígito o substitui. */
 export function NumKeypad(p: {
   title: string;
   min: number;
@@ -18,8 +21,20 @@ export function NumKeypad(p: {
   const pop = useApp((s) => s.pop);
   const lang = useLang();
   const [txt, setTxt] = useState('');
+  const [cur, setCur] = useState(-1); // -1 = cursor no fim
   const [err, setErr] = useState(false);
   const fmt = (v: number) => (p.exp ? v.toExponential(4) : formatValue(v, p.res));
+  const typeAt = (k: string) => {
+    if (cur < 0 || cur >= txt.length) {
+      if (txt.length < 14) setTxt((t) => (t.endsWith('e') && k === '0' ? t : t + k));
+      return;
+    }
+    let i = cur;
+    while (i < txt.length && !/\d/.test(txt[i])) i++;
+    if (i >= txt.length) return (setTxt(txt + k), setCur(-1));
+    setTxt(txt.slice(0, i) + k + txt.slice(i + 1));
+    setCur(i + 1 >= txt.length ? -1 : i + 1);
+  };
   const press = (k: string) => {
     touch();
     setErr(false);
@@ -37,69 +52,79 @@ export function NumKeypad(p: {
         return;
       }
       case 'C':
+        setCur(-1);
         return setTxt('');
-      case '⌫':
-        return setTxt((t) => t.slice(0, -1));
+      case '→': {
+        if (!txt) {
+          setTxt(p.exp ? p.initial.toExponential(4) : p.initial.toFixed(decimalsOf(p.res)));
+          return setCur(0);
+        }
+        let i = cur < 0 ? 0 : cur + 1;
+        while (i < txt.length && !/\d/.test(txt[i])) i++;
+        return setCur(i >= txt.length ? 0 : i);
+      }
       case 'ESC':
         return pop();
-      case '+':
-        return setTxt((t) => t.replace(/^-/, ''));
-      case '−':
-        return setTxt((t) => (t.startsWith('-') ? t : '-' + t));
+      case '±':
+        return setTxt((t) => (t.startsWith('-') ? t.slice(1) : '-' + t));
       case 'EXP':
         return setTxt((t) => (t.includes('e') || !t ? t : t + 'e'));
       case '.':
+        if (cur >= 0) return;
         return setTxt((t) =>
           t.includes('.') || t.includes('e') ? t : t === '' || t === '-' ? t + '0.' : t + '.',
         );
       default:
-        if (txt.length < 14) setTxt((t) => (t.endsWith('e') && k === '0' ? t : t + k));
+        typeAt(k);
     }
   };
-  const keys = ['7', '8', '9', 'E', '4', '5', '6', 'C', '1', '2', '3', '⌫', '+', '−', '0', '.'];
-  const cls = (k: string) => (k === 'E' ? 'e' : k === 'C' ? 'c' : '');
+  const keys = ['7', '8', '9', 'E', '4', '5', '6', 'C', '1', '2', '3', '→', '0', '.', '±', 'ESC'];
+  if (p.exp) keys.push('EXP');
+  const cls = (k: string) =>
+    k === 'E' ? 'e' : k === 'C' ? 'c' : k === 'ESC' ? 'esc' : k === '0' ? 'zero' : '';
+  const aria = (k: string) =>
+    k === 'E' ? 'Confirmar (E)' : k === '→' ? 'Mover cursor' : k === '±' ? 'Trocar sinal' : k;
+  const shown =
+    cur >= 0 && cur < txt.length ? (
+      <>
+        {txt.slice(0, cur)}
+        <span className="cur">{txt[cur]}</span>
+        {txt.slice(cur + 1)}
+      </>
+    ) : (
+      txt
+    );
   return (
     <>
       <Title back={false}>{p.title}</Title>
       <div className="kp" role="group" aria-label="Teclado numérico">
-        <div className="disp" data-testid="kp-display">
-          {txt || <span style={{ opacity: 0.4 }}>{fmt(p.initial)}</span>}
-          <span style={{ fontSize: 13, marginLeft: 4 }}>{p.unit}</span>
-        </div>
         <div className="lim">
-          <div>
-            Máx<b>{fmt(p.max)}</b>
+          <div className="lt">{tr('limits', lang)}</div>
+          <div className="lr">
+            <span>
+              Máx: <b>{fmt(p.max)}</b>
+            </span>
+            <span>
+              Mín: <b>{fmt(p.min)}</b>
+            </span>
           </div>
-          <div>
-            Resol<b>{p.exp ? 'EXP' : formatValue(p.res, p.res)}</b>
+          <div className="lr">
+            <span>
+              Resol: <b>{p.exp ? 'EXP' : formatValue(p.res, p.res)}</b>
+            </span>
+            <span>{p.unit}</span>
           </div>
-          <div style={{ borderRight: 0 }}>
-            Mín<b>{fmt(p.min)}</b>
-          </div>
+        </div>
+        <div className="disp" data-testid="kp-display">
+          {txt ? shown : <span style={{ opacity: 0.45 }}>{fmt(p.initial)}</span>}
+          <span className="u">{p.unit}</span>
         </div>
         <div className="keys">
           {keys.map((k) => (
-            <button
-              key={k}
-              className={cls(k)}
-              onClick={() => press(k)}
-              aria-label={k === 'E' ? 'Confirmar (E)' : k}
-            >
+            <button key={k} className={cls(k)} onClick={() => press(k)} aria-label={aria(k)}>
               {k}
             </button>
           ))}
-          <button
-            className="esc"
-            style={{ gridColumn: p.exp ? 'span 2' : 'span 4' }}
-            onClick={() => press('ESC')}
-          >
-            ESC
-          </button>
-          {p.exp && (
-            <button style={{ gridColumn: 'span 2' }} onClick={() => press('EXP')}>
-              EXP
-            </button>
-          )}
         </div>
         {err && (
           <div className="err" role="alert">

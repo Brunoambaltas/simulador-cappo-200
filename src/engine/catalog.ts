@@ -33,12 +33,16 @@ const t = (
 ): TerminalDef => ({ id, label, kind, x, y, color, hint });
 
 /* Geometria do CAPPO (vista frontal) */
+/* Vista frontal conforme o manual (4.1 Layout): bornes no topo, display no meio,
+   placa CAPPO 200 + botão liga/desliga, placa ECIL e conectores CP na base. */
 export const CAPPO_W = 360;
-export const CAPPO_H = 720;
-export const CAPPO_SCREEN = { x: 30, y: 58, w: 300, h: 400 };
-const bx = [96, 152, 208, 264];
-export const CAPPO_IN_Y = 524;
-export const CAPPO_OUT_Y = 604;
+export const CAPPO_H = 800;
+/** área do display (conteúdo desenhado em 300×400 e escalado para caber aqui, 3:4 como o 240×320 real) */
+export const CAPPO_SCREEN = { x: 52, y: 296, w: 256, h: 341 };
+export const CAPPO_BORNE_X = [84, 142, 212, 270];
+const bx = CAPPO_BORNE_X;
+export const CAPPO_IN_Y = 122;
+export const CAPPO_OUT_Y = 222;
 
 const cappoTerminals = (): TerminalDef[] => [
   ...[1, 2, 3, 4].map((n, i) =>
@@ -47,10 +51,10 @@ const cappoTerminals = (): TerminalDef[] => [
   ...[1, 2, 3, 4].map((n, i) =>
     t(`out${n}`, String(n), 'eletrico', bx[i], CAPPO_OUT_Y, n <= 2 ? RED : BLACK, `Borne ${n} da SAÍDA`),
   ),
-  t('sp', 'Smart Probe', 'plugSmartProbe', 180, 4, PLUG, 'Conector da Smart Probe (topo)'),
-  t('cp1', 'CP1', 'plugCP', 120, CAPPO_H - 4, PLUG, 'Conector CP1 (módulo de pressão)'),
-  t('cp2', 'CP2', 'plugCP', 240, CAPPO_H - 4, PLUG, 'Conector CP2 (módulo de pressão)'),
-  t('usb', 'USB', 'plugUSB', CAPPO_W - 4, 300, PLUG, 'Entrada USB-B do carregador (lateral)'),
+  t('sp', 'Smart Probe', 'plugSmartProbe', 150, 4, PLUG, 'Conector da Smart Probe (topo)'),
+  t('cp1', 'CP1', 'plugCP', 140, CAPPO_H - 4, PLUG, 'Conector CP1 (módulo de pressão)'),
+  t('cp2', 'CP2', 'plugCP', 220, CAPPO_H - 4, PLUG, 'Conector CP2 (módulo de pressão)'),
+  t('usb', 'USB', 'plugUSB', CAPPO_W - 8, 560, PLUG, 'Entrada USB-B do carregador (lateral)'),
 ];
 
 export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
