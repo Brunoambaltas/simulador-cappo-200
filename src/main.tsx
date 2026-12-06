@@ -9,9 +9,12 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-// Service worker só no site publicado (http/https), nunca no HTML único aberto por duplo clique.
+// Service worker só no site publicado (http/https): nunca no HTML único aberto por duplo clique
+// nem no app Android (Capacitor), que já traz os arquivos e não deve servir versão antiga do cache.
+const nativeApp = 'Capacitor' in window;
 if (
   !__SINGLE__ &&
+  !nativeApp &&
   'serviceWorker' in navigator &&
   location.protocol.startsWith('http') &&
   import.meta.env.PROD

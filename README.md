@@ -44,6 +44,27 @@ Pages em *Settings › Pages*. Como o `base` do Vite é `./`, funciona em qualqu
 (`https://usuario.github.io/repo/`). No Netlify, arraste a pasta `dist/` ou use *build command* `npm run build` e
 *publish directory* `dist`. No celular, use "Adicionar à tela inicial" para instalar.
 
+## Gerar o APK para Android (Capacitor)
+
+O projeto `android/` (Capacitor) empacota a pasta `dist/` dentro do app: ele funciona 100% offline,
+sem hospedagem. O service worker fica desligado dentro do app.
+
+Requisitos: JDK 21 e Android SDK (platform 36 + build-tools), por exemplo via Android Studio.
+Indique o SDK com `ANDROID_HOME` ou com `android/local.properties` (`sdk.dir=/caminho/do/sdk`).
+
+```bash
+npm run android:apk        # build + cap sync + gradlew assembleDebug
+# → android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+- Depois de mudar o código: `npm run android:sync` (ou `npm run android:apk` de novo).
+- Abrir no Android Studio: `npx cap open android`.
+- Versão para distribuir/Play Store: Android Studio › *Build › Generate Signed App Bundle / APK*
+  (crie e guarde a keystore; todas as atualizações precisam da mesma chave). Aumente `versionCode`
+  e `versionName` em `android/app/build.gradle` a cada versão.
+- Ícones e splash foram gerados a partir de `public/icon-512.png`
+  (`android/app/src/main/res/mipmap-*` e `drawable*/splash.png`).
+
 ## Estrutura
 
 ```
