@@ -75,7 +75,7 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     short: 'Forno',
     category: 'Fontes e acessórios',
     w: 220,
-    h: 190,
+    h: 200,
     defaults: () => ({ setpoint: 100, temp: 23 }),
     terminals: () => [],
     description: 'Gera a temperatura em que os sensores ficam imersos (dinâmica de 1ª ordem, τ ≈ 4 s).',
@@ -86,11 +86,11 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     short: 'Termopar',
     category: 'Sensores',
     w: 170,
-    h: 130,
+    h: 165,
     defaults: () => ({ tcType: 'K', inOven: true }),
     terminals: (p) => [
-      t('+', '+', 'eletrico', 55, 130, TC_COLORS[p.tcType].pos, `Fio positivo (${TC_COLORS[p.tcType].name})`),
-      t('-', '−', 'eletrico', 115, 130, RED, 'Fio negativo (vermelho, ANSI)'),
+      t('+', '+', 'eletrico', 55, 165, TC_COLORS[p.tcType].pos, `Fio positivo (${TC_COLORS[p.tcType].name})`),
+      t('-', '−', 'eletrico', 115, 165, RED, 'Fio negativo (vermelho, ANSI)'),
     ],
     description: 'Termopar com cores ANSI MC96.1: o negativo é sempre vermelho.',
   },
@@ -100,14 +100,14 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     short: 'RTD',
     category: 'Sensores',
     w: 190,
-    h: 140,
+    h: 185,
     defaults: () => ({ element: 'Pt100', wires: 4, grade: 'A', inOven: true }),
     terminals: (p) => {
-      const out: TerminalDef[] = [t('A1', 'V1', 'eletrico', 30, 140, RED, 'Fio vermelho (lado A)')];
-      if (p.wires === 4) out.push(t('A2', 'V2', 'eletrico', 75, 140, RED, 'Fio vermelho (lado A)'));
-      if (p.wires === 3) out.push(t('A2', 'V2', 'eletrico', 80, 140, RED, 'Fio vermelho (lado A)'));
-      out.push(t('B1', 'B1', 'eletrico', p.wires === 2 ? 160 : 120, 140, WHITE, 'Fio branco (lado B)'));
-      if (p.wires === 4) out.push(t('B2', 'B2', 'eletrico', 165, 140, WHITE, 'Fio branco (lado B)'));
+      const out: TerminalDef[] = [t('A1', 'V1', 'eletrico', 30, 185, RED, 'Fio vermelho (lado A)')];
+      if (p.wires === 4) out.push(t('A2', 'V2', 'eletrico', 75, 185, RED, 'Fio vermelho (lado A)'));
+      if (p.wires === 3) out.push(t('A2', 'V2', 'eletrico', 80, 185, RED, 'Fio vermelho (lado A)'));
+      out.push(t('B1', 'B1', 'eletrico', p.wires === 2 ? 160 : 120, 185, WHITE, 'Fio branco (lado B)'));
+      if (p.wires === 4) out.push(t('B2', 'B2', 'eletrico', 165, 185, WHITE, 'Fio branco (lado B)'));
       return out;
     },
     internal: (p) => {
@@ -138,10 +138,10 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     short: 'Smart Probe',
     category: 'Sensores',
     w: 170,
-    h: 120,
+    h: 135,
     defaults: () => ({ coefs: { A: 3.9083e-3, B: -5.775e-7, C: -4.183e-12, R0: 100.012 }, inOven: true }),
     terminals: () => [
-      t('plug', 'Plugue', 'plugSmartProbe', 85, 120, PLUG, 'Plugue da Smart Probe (vai no topo do CAPPO)'),
+      t('plug', 'Plugue', 'plugSmartProbe', 85, 135, PLUG, 'Plugue da Smart Probe (vai no topo do CAPPO)'),
     ],
     description: 'Sonda de referência com coeficientes de certificado. Plugue no conector do topo.',
   },
@@ -151,17 +151,17 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     short: 'TT',
     category: 'Transmissores e campo',
     w: 210,
-    h: 170,
+    h: 220,
     defaults: () => ({ input: 'TC', tcType: 'K', lo: 0, hi: 500, zeroErr: 0.06, spanErr: -0.09 }),
     terminals: (p) => [
-      t('+', 'LOOP +', 'eletrico', 40, 170, RED, 'Loop + (alimentação 4–20 mA)'),
-      t('-', 'LOOP −', 'eletrico', 85, 170, BLACK, 'Loop − (4–20 mA)'),
+      t('+', 'LOOP +', 'eletrico', 40, 220, RED, 'Loop + (alimentação 4–20 mA)'),
+      t('-', 'LOOP −', 'eletrico', 85, 220, BLACK, 'Loop − (4–20 mA)'),
       t(
         'i+',
         p.input === 'TC' ? 'TC +' : 'RTD A',
         'eletrico',
         135,
-        170,
+        220,
         p.input === 'TC' ? WHITE : RED,
         'Entrada do sensor +',
       ),
@@ -170,7 +170,7 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
         p.input === 'TC' ? 'TC −' : 'RTD B',
         'eletrico',
         180,
-        170,
+        220,
         p.input === 'TC' ? RED : WHITE,
         'Entrada do sensor −',
       ),
@@ -228,11 +228,11 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     short: 'Válvula',
     category: 'Transmissores e campo',
     w: 170,
-    h: 200,
+    h: 205,
     defaults: () => ({ position: 0 }),
     terminals: () => [
-      t('+', '+', 'eletrico', 55, 200, RED, 'Posicionador + (4–20 mA)'),
-      t('-', '−', 'eletrico', 115, 200, BLACK, 'Posicionador − (4–20 mA)'),
+      t('+', '+', 'eletrico', 55, 205, RED, 'Posicionador + (4–20 mA)'),
+      t('-', '−', 'eletrico', 115, 205, BLACK, 'Posicionador − (4–20 mA)'),
     ],
     description: 'Recebe 4–20 mA: 4 mA = fechada, 20 mA = aberta.',
   },
@@ -256,11 +256,11 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     short: 'Turbina',
     category: 'Transmissores e campo',
     w: 200,
-    h: 130,
+    h: 170,
     defaults: () => ({ flow: 36, kFactor: 36 }),
     terminals: () => [
-      t('+', 'PULSO +', 'eletrico', 70, 130, RED, 'Saída de pulsos +'),
-      t('-', 'PULSO −', 'eletrico', 130, 130, BLACK, 'Saída de pulsos −'),
+      t('+', 'PULSO +', 'eletrico', 70, 170, RED, 'Saída de pulsos +'),
+      t('-', 'PULSO −', 'eletrico', 130, 170, BLACK, 'Saída de pulsos −'),
     ],
     description: 'Gera frequência proporcional à vazão (K = pulsos por litro).',
   },
@@ -270,11 +270,11 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     short: 'Bomba',
     category: 'Pressão',
     w: 220,
-    h: 210,
+    h: 245,
     defaults: () => ({ pressure: 0, target: 0, leak: false }),
     terminals: () => [
-      t('p1', 'Saída 1', 'pneumatico', 70, 210, HOSE, 'Saída de pressão 1'),
-      t('p2', 'Saída 2', 'pneumatico', 150, 210, HOSE, 'Saída de pressão 2'),
+      t('p1', 'Saída 1', 'pneumatico', 70, 245, HOSE, 'Saída de pressão 1'),
+      t('p2', 'Saída 2', 'pneumatico', 150, 245, HOSE, 'Saída de pressão 2'),
     ],
     internal: () => [['p1', 'p2']],
     description: 'Gera de −0,9 a 25 bar. As duas saídas estão na mesma câmara.',
@@ -299,12 +299,12 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     short: 'Pressostato',
     category: 'Pressão',
     w: 180,
-    h: 140,
+    h: 165,
     defaults: () => ({ close: 6.0, open: 5.5, closed: false }),
     terminals: () => [
-      t('C', 'C', 'eletrico', 40, 140, BLACK, 'Contato comum (C)'),
-      t('NA', 'NA', 'eletrico', 90, 140, BLACK, 'Contato normalmente aberto (NA)'),
-      t('p', 'Tomada', 'pneumatico', 145, 140, HOSE, 'Tomada de pressão'),
+      t('C', 'C', 'eletrico', 40, 165, BLACK, 'Contato comum (C)'),
+      t('NA', 'NA', 'eletrico', 90, 165, BLACK, 'Contato normalmente aberto (NA)'),
+      t('p', 'Tomada', 'pneumatico', 145, 165, HOSE, 'Tomada de pressão'),
     ],
     description: 'Contato NA fecha ao subir e abre ao descer (histerese).',
   },

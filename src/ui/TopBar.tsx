@@ -1,3 +1,4 @@
+import ecilLogo from '../assets/ecil-logo.png';
 import { useApp } from '../store/store';
 
 export function TopBar() {
@@ -15,8 +16,9 @@ export function TopBar() {
       >
         ☰
       </button>
+      <img className="tb-logo" src={ecilLogo} alt="ECIL" draggable={false} />
       <h1>
-        Simulador CAPPO 200 <small>· Ecil · multicalibrador</small>
+        Simulador CAPPO 200 <small>· multicalibrador</small>
       </h1>
       <div className="sp" />
       <button className="tb-btn txt-hide" aria-label="Soltar cabos" onClick={clearWires}>

@@ -1,3 +1,4 @@
+import ecilLogo from '../../assets/ecil-logo.png';
 import { tr, VERSION } from '../../engine/cappo';
 import { useApp } from '../../store/store';
 import { Dialog, Help, List } from './Common';
@@ -7,29 +8,8 @@ import { Home } from './Home';
 import { AlphaKeypad, NumKeypad } from './Keypads';
 import { Menu } from './Menus';
 
-/** Logotipo aproximado (texto listrado em itálico) — não é a marca oficial. */
 function EcilMark() {
-  return (
-    <svg className="ecil" width="190" height="70" viewBox="0 0 190 70" aria-label="ECIL">
-      <defs>
-        <pattern id="bootStripes" width="6" height="6" patternUnits="userSpaceOnUse">
-          <rect width="6" height="3.6" fill="#1f8a3a" />
-        </pattern>
-      </defs>
-      <text
-        x="95"
-        y="60"
-        textAnchor="middle"
-        fontSize="74"
-        fontWeight="900"
-        fontStyle="italic"
-        fontFamily="Arial Black, Arial, sans-serif"
-        fill="url(#bootStripes)"
-      >
-        ECIL
-      </text>
-    </svg>
-  );
+  return <img className="ecil" src={ecilLogo} width={230} alt="ECIL" draggable={false} />;
 }
 
 function Boot() {

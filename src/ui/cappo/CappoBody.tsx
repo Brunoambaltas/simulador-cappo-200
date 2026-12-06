@@ -1,3 +1,4 @@
+import ecilLogo from '../../assets/ecil-logo.png';
 import { CAPPO_BORNE_X, CAPPO_H, CAPPO_IN_Y, CAPPO_OUT_Y, CAPPO_SCREEN, CAPPO_W } from '../../engine/catalog';
 import { useApp } from '../../store/store';
 import { CappoScreen } from './Screen';
@@ -241,21 +242,18 @@ export function CappoBody({ onDragStart, onDragMove, onDragEnd }: Props) {
         />
         <circle cx={268} cy={703} r={11} fill="url(#metal)" />
 
-        {/* placa ECIL */}
-        <rect x={112} y={750} width={136} height={36} rx={9} fill="#2b2b2b" stroke="#111" strokeWidth={2} />
-        <text
-          x={180}
-          y={779}
-          textAnchor="middle"
-          fill="url(#stripes)"
-          fontFamily="Arial Black, Arial, sans-serif"
-          fontStyle="italic"
-          fontWeight={900}
-          fontSize={28}
-          letterSpacing={3}
-        >
-          ECIL
-        </text>
+        {/* placa ECIL com o logotipo */}
+        <rect
+          x={104}
+          y={748}
+          width={152}
+          height={40}
+          rx={9}
+          fill="#f3f4f1"
+          stroke="#1b1b1b"
+          strokeWidth={2}
+        />
+        <image href={ecilLogo} x={112} y={754} width={136} height={30} preserveAspectRatio="xMidYMid meet" />
       </svg>
 
       <div

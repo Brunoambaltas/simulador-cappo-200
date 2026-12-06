@@ -1,6 +1,8 @@
 :root {
-  --roxo: #4b1f8c;
-  --roxo2: #3a1670;
+  /* cor de destaque: cinza mesclado com verde */
+  --tema: #3f5f4b;
+  --tema2: #2f4a3a;
+  --tema-grad: linear-gradient(100deg, #555b58 0%, #4a6553 45%, #2f7d47 100%);
   --verde: #1f8a3a;
   --verde-cappo: #2f9a4a;
   --cinza: #e7e9ee;
@@ -54,10 +56,12 @@ select:focus-visible,
 .app {
   display: grid;
   grid-template-rows: 52px 1fr;
+  grid-template-columns: minmax(0, 1fr);
   height: 100%;
 }
 .topbar {
-  background: var(--roxo);
+  min-width: 0;
+  background: var(--tema-grad);
   color: #fff;
   display: flex;
   align-items: center;
@@ -68,6 +72,8 @@ select:focus-visible,
 }
 .topbar h1 {
   font-size: 17px;
+  min-width: 0;
+  flex: 0 1 auto;
   margin: 0;
   font-weight: 700;
   white-space: nowrap;
@@ -130,8 +136,8 @@ select:focus-visible,
   border-bottom: 3px solid transparent;
 }
 .tabs button[aria-selected='true'] {
-  color: var(--roxo);
-  border-bottom-color: var(--roxo);
+  color: var(--tema);
+  border-bottom-color: var(--tema);
 }
 .side-body {
   overflow: auto;
@@ -159,8 +165,8 @@ select:focus-visible,
   text-align: left;
 }
 .equip-btn:hover {
-  border-color: var(--roxo);
-  background: #f3efff;
+  border-color: var(--tema);
+  background: #eef3ef;
 }
 .equip-btn b {
   display: block;
@@ -173,7 +179,7 @@ select:focus-visible,
 .equip-btn .plus {
   margin-left: auto;
   font-size: 22px;
-  color: var(--roxo);
+  color: var(--tema);
 }
 .scen {
   border: 1px solid #dde;
@@ -183,8 +189,8 @@ select:focus-visible,
   background: #fafbff;
 }
 .scen.active {
-  border-color: var(--roxo);
-  box-shadow: 0 0 0 2px #4b1f8c33;
+  border-color: var(--tema);
+  box-shadow: 0 0 0 2px #3f5f4b33;
 }
 .scen h3 {
   margin: 0 0 4px;
@@ -205,14 +211,14 @@ select:focus-visible,
   min-height: 44px;
   font-size: 12px;
   border-radius: 8px;
-  border: 1px solid var(--roxo);
+  border: 1px solid var(--tema);
   background: #fff;
-  color: var(--roxo);
+  color: var(--tema);
   font-weight: 600;
   padding: 4px;
 }
 .scen .btns button.primary {
-  background: var(--roxo);
+  background: var(--tema);
   color: #fff;
 }
 .scen ol {
@@ -332,8 +338,25 @@ select:focus-visible,
   box-shadow: 0 3px 10px #0002;
   cursor: default;
   touch-action: none;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+/* faixa dos bornes na base do cartão: o conteúdo nunca passa por baixo dela */
+.dev::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 18px;
+  background: #e6e9ef;
+  border-top: 1px solid #c9cfda;
+  border-radius: 0 0 12px 12px;
+  pointer-events: none;
 }
 .dev-head {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -359,6 +382,11 @@ select:focus-visible,
 .dev-body {
   padding: 6px 8px;
   font-size: 12px;
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 18px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
 }
 .dev-body label {
   display: flex;
@@ -1177,7 +1205,18 @@ select:focus-visible,
   color: #111;
 }
 .boot .ecil {
-  margin-top: 70px;
+  margin-top: 74px;
+  height: auto;
+  display: block;
+  margin-bottom: 8px;
+}
+.tb-logo {
+  height: 30px;
+  width: auto;
+  background: #fff;
+  border-radius: 6px;
+  padding: 3px 6px;
+  flex: none;
 }
 .boot .tag {
   font-size: 13px;
@@ -1245,10 +1284,10 @@ select:focus-visible,
   align-items: center;
   gap: 8px;
   padding: 6px 6px 6px 12px;
-  background: #f3f0fa;
+  background: #eaf0ec;
   border-radius: 12px 12px 0 0;
   font-weight: 700;
-  color: var(--roxo);
+  color: var(--tema);
 }
 .assist header button {
   margin-left: auto;
@@ -1311,9 +1350,9 @@ select:focus-visible,
   min-height: 34px;
   min-width: 44px;
   border-radius: 8px;
-  border: 1px solid var(--roxo);
+  border: 1px solid var(--tema);
   background: #fff;
-  color: var(--roxo);
+  color: var(--tema);
   font-weight: 700;
   font-size: 12px;
 }
@@ -1372,17 +1411,26 @@ select:focus-visible,
   flex: 1 1 30%;
   min-height: 46px;
   border-radius: 10px;
-  border: 1px solid var(--roxo);
+  border: 1px solid var(--tema);
   background: #fff;
-  color: var(--roxo);
+  color: var(--tema);
   font-weight: 700;
 }
 .modal footer .primary {
-  background: var(--roxo);
+  background: var(--tema);
   color: #fff;
 }
 
 /* ── celular ── */
+@media (max-width: 520px) {
+  .tb-logo {
+    height: 26px;
+    padding: 2px 4px;
+  }
+  .topbar h1 {
+    font-size: 15px;
+  }
+}
 @media (max-width: 820px) {
   .main {
     grid-template-columns: 1fr;
