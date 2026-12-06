@@ -42,7 +42,8 @@ function Num({
         aria-label={label}
         onChange={(e) => {
           const v = parseFloat(e.target.value);
-          if (Number.isFinite(v)) onChange(min !== undefined || max !== undefined ? Math.min(max ?? v, Math.max(min ?? v, v)) : v);
+          if (Number.isFinite(v))
+            onChange(min !== undefined || max !== undefined ? Math.min(max ?? v, Math.max(min ?? v, v)) : v);
         }}
       />
     </label>
@@ -53,7 +54,11 @@ function TcSelect({ value, onChange }: { value: TcType; onChange: (t: TcType) =>
   return (
     <label>
       Tipo
-      <select value={value} aria-label="Tipo de termopar" onChange={(e) => onChange(e.target.value as TcType)}>
+      <select
+        value={value}
+        aria-label="Tipo de termopar"
+        onChange={(e) => onChange(e.target.value as TcType)}
+      >
         {TC_TYPES.map((t) => (
           <option key={t}>{t}</option>
         ))}
@@ -66,7 +71,8 @@ function InOven({ value, onChange }: { value: boolean; onChange: (v: boolean) =>
   const hasOven = useApp((s) => s.bench.devices.some((d) => d.type === 'oven'));
   return (
     <label title={hasOven ? '' : 'Adicione um forno para imergir o sensor'}>
-      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /> no forno{!hasOven && ' (sem forno)'}
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /> no forno
+      {!hasOven && ' (sem forno)'}
     </label>
   );
 }
@@ -84,12 +90,31 @@ function Oven({ d }: { d: DeviceOf<'oven'> }) {
         <div className="lcd red" style={{ minWidth: 110 }} aria-label="Temperatura do forno">
           {br(d.props.temp, 2)} <small>°C</small>
         </div>
-        <span style={{ fontWeight: 700, color: stable ? '#1f8a3a' : '#d38a00' }}>{stable ? 'ESTÁVEL' : 'AQUECENDO'}</span>
+        <span style={{ fontWeight: 700, color: stable ? '#1f8a3a' : '#d38a00' }}>
+          {stable ? 'ESTÁVEL' : 'AQUECENDO'}
+        </span>
       </div>
-      <Num label="Setpoint °C" value={d.props.setpoint} min={-30} max={1200} onChange={(v) => set({ setpoint: v })} />
-      <input type="range" min={-30} max={1200} step={1} value={d.props.setpoint} aria-label="Setpoint do forno" style={{ width: '100%' }} onChange={(e) => set({ setpoint: +e.target.value })} />
+      <Num
+        label="Setpoint °C"
+        value={d.props.setpoint}
+        min={-30}
+        max={1200}
+        onChange={(v) => set({ setpoint: v })}
+      />
+      <input
+        type="range"
+        min={-30}
+        max={1200}
+        step={1}
+        value={d.props.setpoint}
+        aria-label="Setpoint do forno"
+        style={{ width: '100%' }}
+        onChange={(e) => set({ setpoint: +e.target.value })}
+      />
       <Num label="Ambiente °C" value={ambient} min={-10} max={50} step={0.5} onChange={setAmbient} />
-      <div style={{ fontSize: 10.5, color: '#666' }}>1ª ordem, τ ≈ 4 s. Sensores "no forno" leem esta temperatura.</div>
+      <div style={{ fontSize: 10.5, color: '#666' }}>
+        1ª ordem, τ ≈ 4 s. Sensores "no forno" leem esta temperatura.
+      </div>
     </div>
   );
 }
@@ -105,7 +130,16 @@ function Tc({ d }: { d: DeviceOf<'tc'> }) {
     <div className="dev-body" {...stop}>
       <div className="row">
         <TcSelect value={d.props.tcType} onChange={(t) => set({ tcType: t })} />
-        <span title="Capa externa ANSI" style={{ width: 46, height: 14, borderRadius: 7, background: col.jacket, border: '1px solid #0006' }} />
+        <span
+          title="Capa externa ANSI"
+          style={{
+            width: 46,
+            height: 14,
+            borderRadius: 7,
+            background: col.jacket,
+            border: '1px solid #0006',
+          }}
+        />
       </div>
       <InOven value={d.props.inOven} onChange={(v) => set({ inOven: v })} />
       <div style={{ fontSize: 11 }}>
@@ -113,7 +147,11 @@ function Tc({ d }: { d: DeviceOf<'tc'> }) {
         <br />
         {br(T, 1)} °C → {br(emf, 3)} mV
       </div>
-      <svg width="170" height="30" style={{ position: 'absolute', left: 0, bottom: 0, pointerEvents: 'none' }}>
+      <svg
+        width="170"
+        height="30"
+        style={{ position: 'absolute', left: 0, bottom: 0, pointerEvents: 'none' }}
+      >
         <path d="M85,0 C85,14 55,10 55,30" stroke={col.pos} strokeWidth="5" fill="none" />
         <path d="M85,0 C85,14 115,10 115,30" stroke="#d32020" strokeWidth="5" fill="none" />
       </svg>
@@ -129,16 +167,28 @@ function Rtd({ d }: { d: DeviceOf<'rtd'> }) {
   return (
     <div className="dev-body" {...stop}>
       <div className="row">
-        <select value={d.props.element} aria-label="Elemento" onChange={(e) => set({ element: e.target.value as 'Pt100' })}>
+        <select
+          value={d.props.element}
+          aria-label="Elemento"
+          onChange={(e) => set({ element: e.target.value as 'Pt100' })}
+        >
           <option>Pt100</option>
           <option>Pt1000</option>
         </select>
-        <select value={d.props.wires} aria-label="Número de fios" onChange={(e) => set({ wires: +e.target.value as 4 })}>
+        <select
+          value={d.props.wires}
+          aria-label="Número de fios"
+          onChange={(e) => set({ wires: +e.target.value as 4 })}
+        >
           <option value={2}>2 fios</option>
           <option value={3}>3 fios</option>
           <option value={4}>4 fios</option>
         </select>
-        <select value={d.props.grade} aria-label="Grau ASTM" onChange={(e) => set({ grade: e.target.value as 'A' })}>
+        <select
+          value={d.props.grade}
+          aria-label="Grau ASTM"
+          onChange={(e) => set({ grade: e.target.value as 'A' })}
+        >
           <option value="A">Grau A</option>
           <option value="B">Grau B</option>
         </select>
@@ -163,13 +213,25 @@ function Decade({ d }: { d: DeviceOf<'decade'> }) {
       </div>
       <div className="row">
         {steps.map((s) => (
-          <button key={s} className="mini" onClick={() => set({ ohms: Math.min(4000, Math.max(0, +(d.props.ohms + s).toFixed(2))) })}>
+          <button
+            key={s}
+            className="mini"
+            onClick={() => set({ ohms: Math.min(4000, Math.max(0, +(d.props.ohms + s).toFixed(2))) })}
+          >
             {s > 0 ? '+' : ''}
             {s}
           </button>
         ))}
       </div>
-      <Num label="Ω" value={d.props.ohms} min={0} max={4000} step={0.01} onChange={(v) => set({ ohms: v })} w={90} />
+      <Num
+        label="Ω"
+        value={d.props.ohms}
+        min={0}
+        max={4000}
+        step={0.01}
+        onChange={(v) => set({ ohms: v })}
+        w={90}
+      />
     </div>
   );
 }
@@ -217,10 +279,18 @@ function TxTemp({ d }: { d: DeviceOf<'txTemp'> }) {
   return (
     <div className="dev-body" {...stop}>
       <div className="lcd" style={{ fontSize: 13 }} aria-label="Display do transmissor">
-        {!tx?.powered ? '—— sem alim.' : tx.burnout ? 'BURNOUT 21mA' : `${br(tx.pv ?? 0, 1)}°C ${br(tx.mA, 2)}mA`}
+        {!tx?.powered
+          ? '—— sem alim.'
+          : tx.burnout
+            ? 'BURNOUT 21mA'
+            : `${br(tx.pv ?? 0, 1)}°C ${br(tx.mA, 2)}mA`}
       </div>
       <div className="row">
-        <select value={d.props.input} aria-label="Entrada do transmissor" onChange={(e) => set({ input: e.target.value as 'TC' })}>
+        <select
+          value={d.props.input}
+          aria-label="Entrada do transmissor"
+          onChange={(e) => set({ input: e.target.value as 'TC' })}
+        >
           <option value="TC">TC</option>
           <option value="Pt100">Pt100</option>
         </select>
@@ -231,7 +301,11 @@ function TxTemp({ d }: { d: DeviceOf<'txTemp'> }) {
         <Num label="a" value={d.props.hi} w={52} onChange={(v) => set({ hi: v })} />
         °C
       </div>
-      <ZeroSpan zero={d.props.zeroErr} span={d.props.spanErr} set={(z, s) => set({ zeroErr: z, spanErr: s })} />
+      <ZeroSpan
+        zero={d.props.zeroErr}
+        span={d.props.spanErr}
+        set={(z, s) => set({ zeroErr: z, spanErr: s })}
+      />
     </div>
   );
 }
@@ -247,7 +321,11 @@ function TxPress({ d }: { d: DeviceOf<'txPress'> }) {
       <div style={{ fontSize: 11 }}>
         Faixa {d.props.lo}–{d.props.hi} bar → 4–20 mA
       </div>
-      <ZeroSpan zero={d.props.zeroErr} span={d.props.spanErr} set={(z, s) => set({ zeroErr: z, spanErr: s })} />
+      <ZeroSpan
+        zero={d.props.zeroErr}
+        span={d.props.spanErr}
+        set={(z, s) => set({ zeroErr: z, spanErr: s })}
+      />
     </div>
   );
 }
@@ -261,7 +339,11 @@ function Indicator({ d }: { d: DeviceOf<'indicator'> }) {
         {!r || r.open ? 'OPEN' : `${br(r.pv!, 1)} °C`}
       </div>
       <div className="row">
-        <select value={d.props.input} aria-label="Entrada do indicador" onChange={(e) => set({ input: e.target.value as 'TC' })}>
+        <select
+          value={d.props.input}
+          aria-label="Entrada do indicador"
+          onChange={(e) => set({ input: e.target.value as 'TC' })}
+        >
           <option value="TC">TC</option>
           <option value="Pt100">Pt100</option>
         </select>
@@ -276,7 +358,12 @@ function Valve({ d }: { d: DeviceOf<'valve'> }) {
   const pos = v?.pos ?? 0;
   return (
     <div className="dev-body" {...stop}>
-      <svg width="150" height="120" viewBox="0 0 150 120" aria-label={`Válvula ${Math.round(pos * 100)} % aberta`}>
+      <svg
+        width="150"
+        height="120"
+        viewBox="0 0 150 120"
+        aria-label={`Válvula ${Math.round(pos * 100)} % aberta`}
+      >
         <rect x="45" y="4" width="60" height="34" rx="6" fill="#6a7d99" stroke="#333" />
         <text x="75" y="25" textAnchor="middle" fontSize="10" fill="#fff">
           POSICIONADOR
@@ -285,7 +372,11 @@ function Valve({ d }: { d: DeviceOf<'valve'> }) {
           <rect x="71" y="38" width="8" height="40" fill="#bbb" stroke="#555" />
           <rect x="63" y="76" width="24" height="6" fill="#888" />
         </g>
-        <path d="M10,88 h40 l25,-12 l25,12 h40 v26 h-40 l-25,-12 l-25,12 h-40z" fill="#9aa4b4" stroke="#333" />
+        <path
+          d="M10,88 h40 l25,-12 l25,12 h40 v26 h-40 l-25,-12 l-25,12 h-40z"
+          fill="#9aa4b4"
+          stroke="#333"
+        />
       </svg>
       <div style={{ fontWeight: 700, textAlign: 'center' }}>
         {br(v?.mA ?? 0, 2)} mA → {Math.round(pos * 100)} %
@@ -316,10 +407,34 @@ function Turbine({ d }: { d: DeviceOf<'turbine'> }) {
   return (
     <div className="dev-body" {...stop}>
       <div className="row">
-        <Num label="Vazão m³/h" value={d.props.flow} min={0} max={100} step={0.5} w={58} onChange={(v) => set({ flow: v })} />
-        <Num label="K p/L" value={d.props.kFactor} min={1} max={1000} w={50} onChange={(v) => set({ kFactor: v })} />
+        <Num
+          label="Vazão m³/h"
+          value={d.props.flow}
+          min={0}
+          max={100}
+          step={0.5}
+          w={58}
+          onChange={(v) => set({ flow: v })}
+        />
+        <Num
+          label="K p/L"
+          value={d.props.kFactor}
+          min={1}
+          max={1000}
+          w={50}
+          onChange={(v) => set({ kFactor: v })}
+        />
       </div>
-      <input type="range" min={0} max={100} step={0.5} value={d.props.flow} aria-label="Vazão" style={{ width: '100%' }} onChange={(e) => set({ flow: +e.target.value })} />
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={0.5}
+        value={d.props.flow}
+        aria-label="Vazão"
+        style={{ width: '100%' }}
+        onChange={(e) => set({ flow: +e.target.value })}
+      />
       <div>
         Saída: <b>{br(f, 1)} Hz</b>
       </div>
@@ -347,7 +462,14 @@ function Gauge({ bar }: { bar: number }) {
       <text x="50" y="72" fontSize="8" textAnchor="middle">
         bar
       </text>
-      <line x1="50" y1="50" x2={50 + Math.cos((a * Math.PI) / 180) * 38} y2={50 + Math.sin((a * Math.PI) / 180) * 38} stroke="#c62828" strokeWidth="2.5" />
+      <line
+        x1="50"
+        y1="50"
+        x2={50 + Math.cos((a * Math.PI) / 180) * 38}
+        y2={50 + Math.sin((a * Math.PI) / 180) * 38}
+        stroke="#c62828"
+        strokeWidth="2.5"
+      />
       <circle cx="50" cy="50" r="4" fill="#333" />
     </svg>
   );
@@ -383,14 +505,24 @@ function Pump({ d }: { d: DeviceOf<'pump'> }) {
           </div>
         </div>
       </div>
-      <input type="range" min={-0.9} max={25} step={0.05} value={t} aria-label="Pressão alvo da bomba" style={{ width: '100%' }} onChange={(e) => set({ target: +e.target.value })} />
+      <input
+        type="range"
+        min={-0.9}
+        max={25}
+        step={0.05}
+        value={t}
+        aria-label="Pressão alvo da bomba"
+        style={{ width: '100%' }}
+        onChange={(e) => set({ target: +e.target.value })}
+      />
       <div className="row">
         <span>Alvo {br(t, 2)} bar</span>
         <button className="mini" onClick={() => set({ target: 0 })}>
           Aliviar
         </button>
         <label>
-          <input type="checkbox" checked={d.props.leak} onChange={(e) => set({ leak: e.target.checked })} /> vazamento
+          <input type="checkbox" checked={d.props.leak} onChange={(e) => set({ leak: e.target.checked })} />{' '}
+          vazamento
         </label>
       </div>
     </div>
@@ -402,7 +534,11 @@ function CpModule({ d }: { d: DeviceOf<'cpModule'> }) {
   const c = useApp((s) => s.ev.cp[d.id]);
   return (
     <div className="dev-body" {...stop}>
-      <select value={d.props.fs} aria-label="Faixa do módulo" onChange={(e) => set({ fs: +e.target.value as 20 })}>
+      <select
+        value={d.props.fs}
+        aria-label="Faixa do módulo"
+        onChange={(e) => set({ fs: +e.target.value as 20 })}
+      >
         <option value={20}>−1 a 20 bar</option>
         <option value={2}>−1 a 2 bar</option>
       </select>

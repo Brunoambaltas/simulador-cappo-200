@@ -135,7 +135,17 @@ export interface LoopResult {
   path: Element[];
 }
 
-const LOOP_KINDS = new Set<ElementKind>(['tc', 'vsrc', 'res', 'simres', 'tx', 'load', 'meter', 'isrc', 'switch']);
+const LOOP_KINDS = new Set<ElementKind>([
+  'tc',
+  'vsrc',
+  'res',
+  'simres',
+  'tx',
+  'load',
+  'meter',
+  'isrc',
+  'switch',
+]);
 
 function evalCycle(cycle: { el: Element; fwd: boolean }[]): LoopResult {
   let E = 0;

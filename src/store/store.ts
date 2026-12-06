@@ -40,7 +40,15 @@ export type Screen =
       exp?: boolean;
       ok: (v: number) => void;
     }
-  | { id: 'alpha'; title: string; initial: string; max: number; sizes?: boolean; ok: (s: string, size?: 1 | 2 | 3 | 4) => void }
+  | {
+      id: 'alpha';
+      title: string;
+      initial: string;
+      max: number;
+      sizes?: boolean;
+      mask?: boolean;
+      ok: (s: string, size?: 1 | 2 | 3 | 4) => void;
+    }
   | { id: 'cfg'; page: string }
   | { id: 'help'; title: string; text: string }
   | { id: 'graph' }
@@ -184,7 +192,7 @@ export const useApp = create<AppState>((set, get) => {
     focus: { kind: 'fit', n: 0 },
     panel: 'equip',
     drawer: false,
-    assistant: true,
+    assistant: typeof window === 'undefined' || window.innerWidth > 820,
     activeScenario: null,
     message: null,
 
@@ -218,7 +226,9 @@ export const useApp = create<AppState>((set, get) => {
     },
     setProps: (id, patch) => {
       const st = get();
-      const devices = st.bench.devices.map((d) => (d.id === id ? ({ ...d, props: { ...d.props, ...patch } } as Device) : d));
+      const devices = st.bench.devices.map((d) =>
+        d.id === id ? ({ ...d, props: { ...d.props, ...patch } } as Device) : d,
+      );
       // remove fios de bornes que deixaram de existir (ex.: RTD de 4 → 3 fios)
       const valid = new Set(devices.flatMap((d) => terminalsOf(d).map((t) => t.ref)));
       const wires = st.bench.wires.filter((w) => valid.has(w.a) && valid.has(w.b));
@@ -252,7 +262,8 @@ export const useApp = create<AppState>((set, get) => {
         set({ pending: null });
         return;
       }
-      const kind: Wire['kind'] = a.kind === 'pneumatico' ? 'mangueira' : a.kind.startsWith('plug') ? 'plugue' : 'cabo';
+      const kind: Wire['kind'] =
+        a.kind === 'pneumatico' ? 'mangueira' : a.kind.startsWith('plug') ? 'plugue' : 'cabo';
       const wire: Wire = { id: uid('w'), a: a.ref, b: b.ref, kind };
       const bench = { ...st.bench, wires: [...st.bench.wires, wire] };
       const c = computed(bench, st.cappo);
@@ -265,7 +276,9 @@ export const useApp = create<AppState>((set, get) => {
     selectWire: (id) => set({ selectedWire: id, pending: null }),
     removeWire: (id) => {
       const st = get();
-      commit({ ...st.bench, wires: st.bench.wires.filter((w) => w.id !== id) }, st.cappo, { selectedWire: null });
+      commit({ ...st.bench, wires: st.bench.wires.filter((w) => w.id !== id) }, st.cappo, {
+        selectedWire: null,
+      });
     },
     clearWires: () => {
       const st = get();
@@ -304,7 +317,9 @@ export const useApp = create<AppState>((set, get) => {
       const m = st.modal;
       if (!m) return;
       const refs = m.bornesCorretos.length ? m.bornesCorretos : m.bornesEnvolvidos;
-      const bench = m.wireId ? { ...st.bench, wires: st.bench.wires.filter((w) => w.id !== m.wireId) } : st.bench;
+      const bench = m.wireId
+        ? { ...st.bench, wires: st.bench.wires.filter((w) => w.id !== m.wireId) }
+        : st.bench;
       commit(bench, st.cappo, { modal: null, flash: { refs, at: Date.now() } });
     },
     setView: (view) => set({ view }),
@@ -320,7 +335,8 @@ export const useApp = create<AppState>((set, get) => {
       if (cappo.rt.power === 'shutdown' && st.cappo.rt.power !== 'shutdown') {
         setTimeout(() => {
           const s2 = get();
-          if (s2.cappo.rt.power === 'shutdown') commit(s2.bench, { ...s2.cappo, rt: { ...s2.cappo.rt, power: 'off' } });
+          if (s2.cappo.rt.power === 'shutdown')
+            commit(s2.bench, { ...s2.cappo, rt: { ...s2.cappo.rt, power: 'off' } });
         }, 1600);
       }
       if (cappo.rt.power === 'off') nav = [{ id: 'home' }];
@@ -337,20 +353,29 @@ export const useApp = create<AppState>((set, get) => {
       const st = get();
       const p = st.cappo.rt.power;
       if (p === 'off') {
-        commit(st.bench, { ...st.cappo, rt: { ...st.cappo.rt, power: 'boot', idle: 0, dimmed: false } }, { nav: [{ id: 'home' }] });
+        commit(
+          st.bench,
+          { ...st.cappo, rt: { ...st.cappo.rt, power: 'boot', idle: 0, dimmed: false } },
+          { nav: [{ id: 'home' }] },
+        );
       } else if (p === 'on' || p === 'boot') {
         commit(st.bench, interruptFunctions({ ...st.cappo, rt: { ...st.cappo.rt, power: 'shutdown' } }));
         setTimeout(() => {
           const s2 = get();
           if (s2.cappo.rt.power === 'shutdown')
-            commit(s2.bench, { ...s2.cappo, rt: { ...s2.cappo.rt, power: 'off' } }, { nav: [{ id: 'home' }] });
+            commit(
+              s2.bench,
+              { ...s2.cappo, rt: { ...s2.cappo.rt, power: 'off' } },
+              { nav: [{ id: 'home' }] },
+            );
         }, 1600);
       }
     },
     touch: () => {
       const st = get();
       beep(st.cappo.config.volume);
-      if (st.cappo.rt.idle > 0 || st.cappo.rt.dimmed) set({ cappo: { ...st.cappo, rt: { ...st.cappo.rt, idle: 0, dimmed: false } } });
+      if (st.cappo.rt.idle > 0 || st.cappo.rt.dimmed)
+        set({ cappo: { ...st.cappo, rt: { ...st.cappo.rt, idle: 0, dimmed: false } } });
     },
     push: (s) => set({ nav: [...get().nav, s] }),
     replace: (s) => set({ nav: [...get().nav.slice(0, -1), s] }),
@@ -373,11 +398,14 @@ export const useApp = create<AppState>((set, get) => {
     setOutput: (p) =>
       withCappo((s) => {
         const fnChanged = p.fn !== undefined && p.fn !== s.output.fn;
-        const value = p.value ?? (fnChanged && p.fn ? (DEFAULT_OUT_VALUE[p.fn] ?? s.output.value) : s.output.value);
+        const value =
+          p.value ?? (fnChanged && p.fn ? (DEFAULT_OUT_VALUE[p.fn] ?? s.output.value) : s.output.value);
         return {
           ...s,
           output: { ...s.output, ...p, value },
-          rt: fnChanged ? { ...s.rt, delta: false, history: [], sw: { state: '—', closeAt: null, openAt: null } } : s.rt,
+          rt: fnChanged
+            ? { ...s.rt, delta: false, history: [], sw: { state: '—', closeAt: null, openAt: null } }
+            : s.rt,
         };
       }),
     setConfig: (p) => withCappo((s) => ({ ...s, config: { ...s.config, ...p } })),

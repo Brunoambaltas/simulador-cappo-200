@@ -33,7 +33,12 @@ const B = (s: string) => {
 };
 
 /** Resultado da checagem de compatibilidade ao criar uma ligação (regra 15). */
-export function checkConnection(a: Terminal, b: Terminal, bench: Bench, taken: (ref: TerminalRef) => boolean): Diagnostic | null {
+export function checkConnection(
+  a: Terminal,
+  b: Terminal,
+  bench: Bench,
+  taken: (ref: TerminalRef) => boolean,
+): Diagnostic | null {
   const name = (t: Terminal) => {
     const d = bench.devices.find((x) => x.id === t.deviceId);
     return d ? `${specOf(d.type).short} · ${t.label}` : t.label;
@@ -50,7 +55,11 @@ export function checkConnection(a: Terminal, b: Terminal, bench: Bench, taken: (
   if (a.kind !== b.kind) {
     const pl = [a, b].find((t) => t.kind.startsWith('plug'));
     const hose = [a, b].find((t) => t.kind === 'pneumatico');
-    const titulo = hose ? 'Mangueira em borne elétrico' : pl ? 'Plugue no lugar errado' : 'Ligação incompatível';
+    const titulo = hose
+      ? 'Mangueira em borne elétrico'
+      : pl
+        ? 'Plugue no lugar errado'
+        : 'Ligação incompatível';
     const sujeito = hose ?? pl ?? a;
     return mk(
       'conn',
@@ -65,9 +74,25 @@ export function checkConnection(a: Terminal, b: Terminal, bench: Bench, taken: (
   if (a.kind.startsWith('plug')) {
     const capp = [a, b].filter((t) => t.deviceId === CAPPO_ID);
     if (capp.length !== 1)
-      return mk('conn', 'erro', 'Plugue no lugar errado', 'Plugue de acessório só encaixa no conector do CAPPO.', `Ligue ${fix(a)}.`, [], [a.ref, b.ref]);
+      return mk(
+        'conn',
+        'erro',
+        'Plugue no lugar errado',
+        'Plugue de acessório só encaixa no conector do CAPPO.',
+        `Ligue ${fix(a)}.`,
+        [],
+        [a.ref, b.ref],
+      );
     if (taken(a.ref) || taken(b.ref))
-      return mk('conn', 'erro', 'Conector ocupado', 'Já existe um plugue encaixado aqui.', 'Remova o plugue atual antes (toque no cabo e "Remover cabo").', [], [a.ref, b.ref]);
+      return mk(
+        'conn',
+        'erro',
+        'Conector ocupado',
+        'Já existe um plugue encaixado aqui.',
+        'Remova o plugue atual antes (toque no cabo e "Remover cabo").',
+        [],
+        [a.ref, b.ref],
+      );
   }
   if (a.kind === 'eletrico' && a.deviceId === CAPPO_ID && b.deviceId === CAPPO_ID) {
     const [x, y] = [splitRef(a.ref)[1], splitRef(b.ref)[1]];
@@ -85,20 +110,41 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
   const o = s.output;
   const eo = effectiveOutput(s);
   const cap = (ref: TerminalRef): Side =>
-    nets.members(ref).filter((r) => r.startsWith(`${CAPPO_ID}:`)).map((r) => splitRef(r)[1]);
+    nets
+      .members(ref)
+      .filter((r) => r.startsWith(`${CAPPO_ID}:`))
+      .map((r) => splitRef(r)[1]);
   const has = (side: Side, ...t: string[]) => t.some((x) => side.includes(x));
   const outs = (side: Side) => side.filter((x) => x.startsWith('out'));
   const ins = (side: Side) => side.filter((x) => x.startsWith('in'));
   const devOfNet = (ref: TerminalRef, type: Device['type']) =>
     nets.members(ref).some((r) => nets.devices.get(splitRef(r)[0])?.type === type);
   const anyWire = bench.wires.length > 0;
-  const devs = <K extends Device['type']>(t: K) => bench.devices.filter((d): d is DeviceOf<K> => d.type === t);
+  const devs = <K extends Device['type']>(t: K) =>
+    bench.devices.filter((d): d is DeviceOf<K> => d.type === t);
   const unit = s.config.tempUnit;
 
   if (!on && anyWire)
-    out.push(mk('power', 'info', 'CAPPO desligado', 'As leituras só aparecem com o instrumento ligado.', 'Pressione o botão ON/OFF verde do CAPPO.'));
+    out.push(
+      mk(
+        'power',
+        'info',
+        'CAPPO desligado',
+        'As leituras só aparecem com o instrumento ligado.',
+        'Pressione o botão ON/OFF verde do CAPPO.',
+      ),
+    );
   if (s.rt.battery <= 3.2)
-    out.push(mk('bat', 'aviso', 'Bateria baixa', `Bateria em ${s.rt.battery.toFixed(2)} V; o LED pisca.`, 'Ligue o carregador 9 V na entrada USB-B da lateral.', [C('usb')]));
+    out.push(
+      mk(
+        'bat',
+        'aviso',
+        'Bateria baixa',
+        `Bateria em ${s.rt.battery.toFixed(2)} V; o LED pisca.`,
+        'Ligue o carregador 9 V na entrada USB-B da lateral.',
+        [C('usb')],
+      ),
+    );
 
   /* ── Termopares ── */
   for (const d of devs('tc')) {
@@ -110,46 +156,142 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
     const tag = `Termopar ${d.props.tcType}`;
     const envol = [p, n, ...[...P, ...M].map(C)];
     if (N(p) === N(n)) {
-      out.push(mk(`${d.id}-short`, 'erro', `${tag} em curto`, 'Os dois fios do termopar estão no mesmo nó: a FEM vai a zero.', `Separe: + (${col.name}) no borne 2 e − (vermelho) no borne 3 da ENTRADA.`, [C('in2'), C('in3')], envol));
+      out.push(
+        mk(
+          `${d.id}-short`,
+          'erro',
+          `${tag} em curto`,
+          'Os dois fios do termopar estão no mesmo nó: a FEM vai a zero.',
+          `Separe: + (${col.name}) no borne 2 e − (vermelho) no borne 3 da ENTRADA.`,
+          [C('in2'), C('in3')],
+          envol,
+        ),
+      );
       continue;
     }
     if (outs(P).length || outs(M).length) {
-      out.push(mk(`${d.id}-out`, 'erro', 'Termopar ligado na SAÍDA', 'Sensor deve ir na ENTRADA. A SAÍDA gera sinal, não mede.', `Passe o + (${col.name}) para o borne 2 e o − (vermelho) para o borne 3 da ENTRADA.`, [C('in2'), C('in3')], envol));
+      out.push(
+        mk(
+          `${d.id}-out`,
+          'erro',
+          'Termopar ligado na SAÍDA',
+          'Sensor deve ir na ENTRADA. A SAÍDA gera sinal, não mede.',
+          `Passe o + (${col.name}) para o borne 2 e o − (vermelho) para o borne 3 da ENTRADA.`,
+          [C('in2'), C('in3')],
+          envol,
+        ),
+      );
       continue;
     }
     if (!P.length && !M.length) continue; // ligado em transmissor/indicador ou solto
     if (has(P, 'in3') && has(M, 'in2')) {
-      out.push(mk(`${d.id}-inv`, 'erro', 'Termopar invertido', 'O + está no borne 3 e o − no borne 2. Na ANSI o vermelho é o negativo.', `Vermelho (−) no borne 3; ${col.name} (+) no borne 2 da ENTRADA.`, [C('in2'), C('in3')], envol));
+      out.push(
+        mk(
+          `${d.id}-inv`,
+          'erro',
+          'Termopar invertido',
+          'O + está no borne 3 e o − no borne 2. Na ANSI o vermelho é o negativo.',
+          `Vermelho (−) no borne 3; ${col.name} (+) no borne 2 da ENTRADA.`,
+          [C('in2'), C('in3')],
+          envol,
+        ),
+      );
       continue;
     }
     if (has(M, 'in1', 'in4')) {
-      out.push(mk(`${d.id}-neg`, 'erro', 'Negativo do termopar no borne errado', `O fio vermelho (−) está no ${B(M.find((x) => x === 'in1' || x === 'in4')!)}. Na ANSI o vermelho é o negativo.`, 'Ligue o − (vermelho) no borne 3 da ENTRADA.', [C('in3')], envol));
+      out.push(
+        mk(
+          `${d.id}-neg`,
+          'erro',
+          'Negativo do termopar no borne errado',
+          `O fio vermelho (−) está no ${B(M.find((x) => x === 'in1' || x === 'in4')!)}. Na ANSI o vermelho é o negativo.`,
+          'Ligue o − (vermelho) no borne 3 da ENTRADA.',
+          [C('in3')],
+          envol,
+        ),
+      );
       continue;
     }
     if (has(P, 'in1', 'in4')) {
-      out.push(mk(`${d.id}-pos`, 'erro', 'Positivo do termopar no borne errado', `O fio ${col.name} (+) está no ${B(P.find((x) => x === 'in1' || x === 'in4')!)}.`, `Ligue o + (${col.name}) no borne 2 da ENTRADA.`, [C('in2')], envol));
+      out.push(
+        mk(
+          `${d.id}-pos`,
+          'erro',
+          'Positivo do termopar no borne errado',
+          `O fio ${col.name} (+) está no ${B(P.find((x) => x === 'in1' || x === 'in4')!)}.`,
+          `Ligue o + (${col.name}) no borne 2 da ENTRADA.`,
+          [C('in2')],
+          envol,
+        ),
+      );
       continue;
     }
     if (!(has(P, 'in2') && has(M, 'in3'))) {
-      out.push(mk(`${d.id}-half`, 'info', `${tag}: falta um fio`, 'Só um dos fios está no CAPPO.', `+ (${col.name}) no borne 2 e − (vermelho) no borne 3 da ENTRADA.`, [C('in2'), C('in3')], envol));
+      out.push(
+        mk(
+          `${d.id}-half`,
+          'info',
+          `${tag}: falta um fio`,
+          'Só um dos fios está no CAPPO.',
+          `+ (${col.name}) no borne 2 e − (vermelho) no borne 3 da ENTRADA.`,
+          [C('in2'), C('in3')],
+          envol,
+        ),
+      );
       continue;
     }
     if (!on) continue;
     if (inp.fn !== 'tc') {
-      out.push(mk(`${d.id}-cfg`, 'aviso', 'Entrada não está em Termopar', `O ${tag} está ligado, mas a Entrada está em "${inp.fn ?? 'sem função'}".`, `Toque em Entrada › Termopar › tipo ${d.props.tcType}.`, [], envol));
+      out.push(
+        mk(
+          `${d.id}-cfg`,
+          'aviso',
+          'Entrada não está em Termopar',
+          `O ${tag} está ligado, mas a Entrada está em "${inp.fn ?? 'sem função'}".`,
+          `Toque em Entrada › Termopar › tipo ${d.props.tcType}.`,
+          [],
+          envol,
+        ),
+      );
       continue;
     }
     if (inp.tcType !== d.props.tcType) {
-      out.push(mk(`${d.id}-type`, 'erro', 'Tipo do termopar diferente do configurado', `Sensor tipo ${d.props.tcType}, CAPPO configurado em ${inp.tcType}. A leitura sai errada.`, `Entrada › Termopar › escolha ${d.props.tcType}.`, [], envol));
+      out.push(
+        mk(
+          `${d.id}-type`,
+          'erro',
+          'Tipo do termopar diferente do configurado',
+          `Sensor tipo ${d.props.tcType}, CAPPO configurado em ${inp.tcType}. A leitura sai errada.`,
+          `Entrada › Termopar › escolha ${d.props.tcType}.`,
+          [],
+          envol,
+        ),
+      );
       continue;
     }
     if (inp.rj === 'EXT') {
       const diff = s.config.rjExt.ch1 - bench.ambient;
-      out.push(mk(`${d.id}-rj`, Math.abs(diff) > 0.5 ? 'aviso' : 'info', 'Rj Externa com termopar real', `A junta fria está nos bornes do CAPPO, a ${bench.ambient.toFixed(1)} °C, mas a Rj Externa vale ${s.config.rjExt.ch1.toFixed(1)} °C (diferença ${diff.toFixed(1)} °C). A leitura desloca ~ essa diferença.`, 'Use Rj INTERNA com termopar ligado direto no CAPPO, ou ajuste Config › Junta Refer. › CH1 EXT para a temperatura real da junta.'));
+      out.push(
+        mk(
+          `${d.id}-rj`,
+          Math.abs(diff) > 0.5 ? 'aviso' : 'info',
+          'Rj Externa com termopar real',
+          `A junta fria está nos bornes do CAPPO, a ${bench.ambient.toFixed(1)} °C, mas a Rj Externa vale ${s.config.rjExt.ch1.toFixed(1)} °C (diferença ${diff.toFixed(1)} °C). A leitura desloca ~ essa diferença.`,
+          'Use Rj INTERNA com termopar ligado direto no CAPPO, ou ajuste Config › Junta Refer. › CH1 EXT para a temperatura real da junta.',
+        ),
+      );
       continue;
     }
     if (ev.ch1.status === 'ok')
-      out.push(mk(`${d.id}-ok`, 'ok', `${tag} ligado corretamente`, `Lendo ${formatValue(ev.ch1.value, 0.1)} ${unit} com Rj INTERNA.`, ''));
+      out.push(
+        mk(
+          `${d.id}-ok`,
+          'ok',
+          `${tag} ligado corretamente`,
+          `Lendo ${formatValue(ev.ch1.value, 0.1)} ${unit} com Rj INTERNA.`,
+          '',
+        ),
+      );
   }
 
   /* ── RTD ── */
@@ -160,49 +302,149 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
     const envol = [`${d.id}:A1`, `${d.id}:B1`, ...[...A, ...Bs].map(C)];
     if (!A.length && !Bs.length) continue;
     if (N(`${d.id}:A1`) === N(`${d.id}:B1`)) {
-      out.push(mk(`${d.id}-short`, 'erro', 'RTD em curto', 'Lado A (vermelho) e lado B (branco) estão no mesmo nó.', 'Vermelhos nos bornes 1-2 e brancos nos bornes 3-4 da ENTRADA.', [C('in1'), C('in2'), C('in3'), C('in4')], envol));
+      out.push(
+        mk(
+          `${d.id}-short`,
+          'erro',
+          'RTD em curto',
+          'Lado A (vermelho) e lado B (branco) estão no mesmo nó.',
+          'Vermelhos nos bornes 1-2 e brancos nos bornes 3-4 da ENTRADA.',
+          [C('in1'), C('in2'), C('in3'), C('in4')],
+          envol,
+        ),
+      );
       continue;
     }
     if (outs(A).length || outs(Bs).length) {
-      out.push(mk(`${d.id}-out`, 'erro', 'RTD ligada na SAÍDA', 'Sensor deve ir na ENTRADA. A SAÍDA só simula RTD.', 'Vermelhos nos bornes 1-2, brancos no 3 (3 fios) ou 3-4 (4 fios) da ENTRADA.', [C('in1'), C('in2'), C('in3'), C('in4')], envol));
+      out.push(
+        mk(
+          `${d.id}-out`,
+          'erro',
+          'RTD ligada na SAÍDA',
+          'Sensor deve ir na ENTRADA. A SAÍDA só simula RTD.',
+          'Vermelhos nos bornes 1-2, brancos no 3 (3 fios) ou 3-4 (4 fios) da ENTRADA.',
+          [C('in1'), C('in2'), C('in3'), C('in4')],
+          envol,
+        ),
+      );
       continue;
     }
     const pair12 = (x: Side) => has(x, 'in1', 'in2');
     const pair34 = (x: Side) => has(x, 'in3', 'in4');
     if ((pair12(A) && pair12(Bs)) || (pair34(A) && pair34(Bs))) {
-      out.push(mk(`${d.id}-pair`, 'erro', 'Vermelho e branco no mesmo par de bornes', 'Os bornes 1-2 são de um lado da RTD e os 3-4 do outro.', 'Vermelhos (lado A) nos bornes 1-2; brancos (lado B) nos bornes 3-4.', [C('in1'), C('in2'), C('in3'), C('in4')], envol));
+      out.push(
+        mk(
+          `${d.id}-pair`,
+          'erro',
+          'Vermelho e branco no mesmo par de bornes',
+          'Os bornes 1-2 são de um lado da RTD e os 3-4 do outro.',
+          'Vermelhos (lado A) nos bornes 1-2; brancos (lado B) nos bornes 3-4.',
+          [C('in1'), C('in2'), C('in3'), C('in4')],
+          envol,
+        ),
+      );
       continue;
     }
     if (d.props.wires === 2 && pair12(A) !== (has(A, 'in1') && has(A, 'in2'))) {
-      out.push(mk(`${d.id}-2w`, 'aviso', 'RTD a 2 fios: faltam jumpers', 'O CAPPO mede a 3/4 fios. Com sensor de 2 fios, feche os pares com jumpers.', 'Vermelho no borne 1 + jumper 1-2; branco no borne 3 + jumper 3-4 (modo 4 fios). A resistência dos cabos entra na leitura.', [C('in1'), C('in2'), C('in3'), C('in4')], envol));
+      out.push(
+        mk(
+          `${d.id}-2w`,
+          'aviso',
+          'RTD a 2 fios: faltam jumpers',
+          'O CAPPO mede a 3/4 fios. Com sensor de 2 fios, feche os pares com jumpers.',
+          'Vermelho no borne 1 + jumper 1-2; branco no borne 3 + jumper 3-4 (modo 4 fios). A resistência dos cabos entra na leitura.',
+          [C('in1'), C('in2'), C('in3'), C('in4')],
+          envol,
+        ),
+      );
       continue;
     }
     if (!on) continue;
     if (inp.fn !== 'rtd' && inp.fn !== 'ohm') {
-      out.push(mk(`${d.id}-cfg`, 'aviso', 'Entrada não está em Termorresistência', `A ${tag} está ligada, mas a Entrada está em "${inp.fn ?? 'sem função'}".`, 'Toque em Entrada › Termorresistência › Pt100 IEC.', [], envol));
+      out.push(
+        mk(
+          `${d.id}-cfg`,
+          'aviso',
+          'Entrada não está em Termorresistência',
+          `A ${tag} está ligada, mas a Entrada está em "${inp.fn ?? 'sem função'}".`,
+          'Toque em Entrada › Termorresistência › Pt100 IEC.',
+          [],
+          envol,
+        ),
+      );
       continue;
     }
     if (inp.wires === 4 && !(has(Bs, 'in4') || has(A, 'in4'))) {
-      out.push(mk(`${d.id}-4w`, 'erro', 'Modo 4 fios sem o 4º fio', 'O CAPPO está em 4 fios, mas o borne 4 está vazio.', d.props.wires === 3 ? 'Mude a Entrada para 3 FIOS, ou use RTD a 4 fios.' : 'Ligue o segundo fio branco no borne 4 da ENTRADA.', [C('in4')], envol));
+      out.push(
+        mk(
+          `${d.id}-4w`,
+          'erro',
+          'Modo 4 fios sem o 4º fio',
+          'O CAPPO está em 4 fios, mas o borne 4 está vazio.',
+          d.props.wires === 3
+            ? 'Mude a Entrada para 3 FIOS, ou use RTD a 4 fios.'
+            : 'Ligue o segundo fio branco no borne 4 da ENTRADA.',
+          [C('in4')],
+          envol,
+        ),
+      );
       continue;
     }
     if (inp.wires === 3 && !has(A, 'in1') && !has(Bs, 'in1')) {
-      out.push(mk(`${d.id}-3w`, 'erro', 'Falta o borne 1 (3 fios)', 'A 3 fios os dois vermelhos vão nos bornes 1 e 2.', 'Ligue o outro fio vermelho no borne 1 da ENTRADA.', [C('in1')], envol));
+      out.push(
+        mk(
+          `${d.id}-3w`,
+          'erro',
+          'Falta o borne 1 (3 fios)',
+          'A 3 fios os dois vermelhos vão nos bornes 1 e 2.',
+          'Ligue o outro fio vermelho no borne 1 da ENTRADA.',
+          [C('in1')],
+          envol,
+        ),
+      );
       continue;
     }
     if (inp.fn === 'rtd') {
       const want = d.props.element === 'Pt100' ? 'Pt100' : 'Pt1000';
       if (!inp.rtdCurve.startsWith(want + ' ')) {
-        out.push(mk(`${d.id}-elem`, 'erro', `${d.props.element} × ${inp.rtdCurve}`, `O sensor é ${d.props.element} e o CAPPO está em ${inp.rtdCurve}.`, `Entrada › Termorresistência › ${want} IEC.`, [], envol));
+        out.push(
+          mk(
+            `${d.id}-elem`,
+            'erro',
+            `${d.props.element} × ${inp.rtdCurve}`,
+            `O sensor é ${d.props.element} e o CAPPO está em ${inp.rtdCurve}.`,
+            `Entrada › Termorresistência › ${want} IEC.`,
+            [],
+            envol,
+          ),
+        );
         continue;
       }
       if (inp.rtdCurve !== 'Pt100 IEC' && inp.rtdCurve !== 'Pt1000 IEC') {
-        out.push(mk(`${d.id}-curve`, 'aviso', 'Curva diferente da ASTM', `Sensor ASTM E1137 (α 0,00385) lido com a curva ${inp.rtdCurve}.`, 'No CAPPO use a curva Pt100 IEC (mesma α).', [], envol));
+        out.push(
+          mk(
+            `${d.id}-curve`,
+            'aviso',
+            'Curva diferente da ASTM',
+            `Sensor ASTM E1137 (α 0,00385) lido com a curva ${inp.rtdCurve}.`,
+            'No CAPPO use a curva Pt100 IEC (mesma α).',
+            [],
+            envol,
+          ),
+        );
         continue;
       }
     }
     if (ev.ch1.status === 'ok')
-      out.push(mk(`${d.id}-ok`, 'ok', `${tag} ligada corretamente`, `Lendo ${formatValue(ev.ch1.value, 0.01)} ${ev.ch1.unit}. No CAPPO use a curva Pt100 IEC (mesma α).`, ''));
+      out.push(
+        mk(
+          `${d.id}-ok`,
+          'ok',
+          `${tag} ligada corretamente`,
+          `Lendo ${formatValue(ev.ch1.value, 0.01)} ${ev.ch1.unit}. No CAPPO use a curva Pt100 IEC (mesma α).`,
+          '',
+        ),
+      );
   }
 
   /* ── Loops 4–20 mA (transmissores) na ENTRADA ── */
@@ -217,52 +459,168 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
     const tr = ev.tx[d.id];
     if (P.length || M.length) {
       if (outs(P).length || outs(M).length) {
-        out.push(mk(`${d.id}-out`, 'erro', 'Loop do transmissor ligado na SAÍDA', 'O sinal 4–20 mA do transmissor se mede na ENTRADA.', 'Passivo: Tx+ no borne 1 e Tx− no borne 2 da ENTRADA.', [C('in1'), C('in2')], envol));
+        out.push(
+          mk(
+            `${d.id}-out`,
+            'erro',
+            'Loop do transmissor ligado na SAÍDA',
+            'O sinal 4–20 mA do transmissor se mede na ENTRADA.',
+            'Passivo: Tx+ no borne 1 e Tx− no borne 2 da ENTRADA.',
+            [C('in1'), C('in2')],
+            envol,
+          ),
+        );
         continue;
       }
       if (has(P, 'in2') && has(M, 'in1')) {
-        out.push(mk(`${d.id}-inv`, 'erro', 'Loop 4–20 mA invertido', 'Tx+ está no borne 2 e Tx− no borne 1. O transmissor bloqueia a corrente.', 'Tx+ no borne 1 e Tx− no borne 2 da ENTRADA.', [C('in1'), C('in2')], envol));
+        out.push(
+          mk(
+            `${d.id}-inv`,
+            'erro',
+            'Loop 4–20 mA invertido',
+            'Tx+ está no borne 2 e Tx− no borne 1. O transmissor bloqueia a corrente.',
+            'Tx+ no borne 1 e Tx− no borne 2 da ENTRADA.',
+            [C('in1'), C('in2')],
+            envol,
+          ),
+        );
         continue;
       }
       if (has(M, 'in3', 'in4')) {
-        out.push(mk(`${d.id}-neg`, 'erro', '− do transmissor no borne errado', `Tx− está no ${B(M.find((x) => x === 'in3' || x === 'in4')!)}.`, 'Ligue o Tx− no borne 2 da ENTRADA.', [C('in2')], envol));
+        out.push(
+          mk(
+            `${d.id}-neg`,
+            'erro',
+            '− do transmissor no borne errado',
+            `Tx− está no ${B(M.find((x) => x === 'in3' || x === 'in4')!)}.`,
+            'Ligue o Tx− no borne 2 da ENTRADA.',
+            [C('in2')],
+            envol,
+          ),
+        );
         continue;
       }
       if (has(P, 'in2', 'in3', 'in4')) {
-        out.push(mk(`${d.id}-pos`, 'erro', '+ do transmissor no borne errado', `Tx+ está no ${B(P.find((x) => x !== 'in1')!)}.`, 'Passivo: Tx+ no borne 1. Ativo: Tx+ no + da fonte externa.', [C('in1')], envol));
+        out.push(
+          mk(
+            `${d.id}-pos`,
+            'erro',
+            '+ do transmissor no borne errado',
+            `Tx+ está no ${B(P.find((x) => x !== 'in1')!)}.`,
+            'Passivo: Tx+ no borne 1. Ativo: Tx+ no + da fonte externa.',
+            [C('in1')],
+            envol,
+          ),
+        );
         continue;
       }
       const passive = has(P, 'in1') && has(M, 'in2');
       const active = devOfNet(p, 'supply24') && has(M, 'in2');
       if (on && passive && (inp.fn === 'ma' || inp.fn === 'escalaX') && inp.loop === 'ATIVO') {
-        out.push(mk(`${d.id}-modeA`, 'erro', 'Loop passivo com a Entrada em ATIVO', 'Ligado como loop passivo (Tx+ no 1), mas a Entrada não fornece os 24 V em ATIVO.', 'Entrada › Corrente › PASSIVO.', [], envol));
+        out.push(
+          mk(
+            `${d.id}-modeA`,
+            'erro',
+            'Loop passivo com a Entrada em ATIVO',
+            'Ligado como loop passivo (Tx+ no 1), mas a Entrada não fornece os 24 V em ATIVO.',
+            'Entrada › Corrente › PASSIVO.',
+            [],
+            envol,
+          ),
+        );
         continue;
       }
       if (active) {
         const supply = devs('supply24').find((sp) => nets.members(`${sp.id}:+`).includes(p));
         const minusOk = supply && has(cap(`${supply.id}:-`), 'in3');
         if (!minusOk) {
-          out.push(mk(`${d.id}-act3`, 'erro', 'Loop ativo incompleto', 'No loop ativo a corrente volta pela fonte: falta o borne 3 na Fonte−.', 'Ligue o borne 3 da ENTRADA no 0 V (−) da fonte.', [C('in3')], envol));
+          out.push(
+            mk(
+              `${d.id}-act3`,
+              'erro',
+              'Loop ativo incompleto',
+              'No loop ativo a corrente volta pela fonte: falta o borne 3 na Fonte−.',
+              'Ligue o borne 3 da ENTRADA no 0 V (−) da fonte.',
+              [C('in3')],
+              envol,
+            ),
+          );
           continue;
         }
         if (on && (inp.fn === 'ma' || inp.fn === 'escalaX') && inp.loop === 'PASSIVO') {
-          out.push(mk(`${d.id}-modeP`, 'erro', 'Loop ativo com a Entrada em PASSIVO', 'A fonte externa já alimenta a malha; a Entrada deve estar em ATIVO.', 'Entrada › Corrente › ATIVO.', [], envol));
+          out.push(
+            mk(
+              `${d.id}-modeP`,
+              'erro',
+              'Loop ativo com a Entrada em PASSIVO',
+              'A fonte externa já alimenta a malha; a Entrada deve estar em ATIVO.',
+              'Entrada › Corrente › ATIVO.',
+              [],
+              envol,
+            ),
+          );
           continue;
         }
       }
       if (on && passive && inp.fn !== 'ma' && inp.fn !== 'escalaX') {
-        out.push(mk(`${d.id}-cfg`, 'aviso', 'Entrada não está em Corrente', 'O loop do transmissor está ligado na ENTRADA.', 'Entrada › Corrente › PASSIVO.', [], envol));
+        out.push(
+          mk(
+            `${d.id}-cfg`,
+            'aviso',
+            'Entrada não está em Corrente',
+            'O loop do transmissor está ligado na ENTRADA.',
+            'Entrada › Corrente › PASSIVO.',
+            [],
+            envol,
+          ),
+        );
         continue;
       }
       if (on && tr && !tr.powered && (passive || active)) {
-        out.push(mk(`${d.id}-pwr`, 'aviso', `${tag} sem alimentação`, 'A malha não fornece tensão suficiente ao transmissor.', 'Loop passivo: Entrada em Corrente PASSIVO. Loop ativo: fonte 24 V ligada.', [], envol));
+        out.push(
+          mk(
+            `${d.id}-pwr`,
+            'aviso',
+            `${tag} sem alimentação`,
+            'A malha não fornece tensão suficiente ao transmissor.',
+            'Loop passivo: Entrada em Corrente PASSIVO. Loop ativo: fonte 24 V ligada.',
+            [],
+            envol,
+          ),
+        );
         continue;
       }
     }
     if (tr?.powered && tr.burnout)
-      out.push(mk(`${d.id}-burn`, 'aviso', 'Transmissor em burnout', 'Sem sensor na entrada: o transmissor vai para 21 mA (burnout).', d.props && d.type === 'txTemp' ? (d.props.input === 'TC' ? 'Simule TC na SAÍDA: entrada + no borne 2 e − no borne 3 da SAÍDA.' : 'Simule RTD na SAÍDA: RTD A no borne 3 e RTD B no borne 1 da SAÍDA.') : '', d.type === 'txTemp' ? (d.props.input === 'TC' ? [C('out2'), C('out3')] : [C('out3'), C('out1')]) : [], [`${d.id}:i+`, `${d.id}:i-`]));
+      out.push(
+        mk(
+          `${d.id}-burn`,
+          'aviso',
+          'Transmissor em burnout',
+          'Sem sensor na entrada: o transmissor vai para 21 mA (burnout).',
+          d.props && d.type === 'txTemp'
+            ? d.props.input === 'TC'
+              ? 'Simule TC na SAÍDA: entrada + no borne 2 e − no borne 3 da SAÍDA.'
+              : 'Simule RTD na SAÍDA: RTD A no borne 3 e RTD B no borne 1 da SAÍDA.'
+            : '',
+          d.type === 'txTemp'
+            ? d.props.input === 'TC'
+              ? [C('out2'), C('out3')]
+              : [C('out3'), C('out1')]
+            : [],
+          [`${d.id}:i+`, `${d.id}:i-`],
+        ),
+      );
     else if (tr?.powered && tr.overRange)
-      out.push(mk(`${d.id}-range`, 'aviso', `${tag} fora da faixa`, `O valor medido está fora da faixa ${d.props.lo}–${d.props.hi}; saída saturada.`, 'Ajuste o valor simulado para dentro da faixa do transmissor.'));
+      out.push(
+        mk(
+          `${d.id}-range`,
+          'aviso',
+          `${tag} fora da faixa`,
+          `O valor medido está fora da faixa ${d.props.lo}–${d.props.hi}; saída saturada.`,
+          'Ajuste o valor simulado para dentro da faixa do transmissor.',
+        ),
+      );
     else if (tr?.powered && (P.length || M.length) && ev.ch1.status === 'ok')
       out.push(mk(`${d.id}-ok`, 'ok', `${tag} alimentado`, `Malha em ${formatValue(tr.mA, 0.001)} mA.`, ''));
   }
@@ -271,9 +629,29 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
   for (const d of devs('txPress')) {
     const pr = ev.pressureAt(`${d.id}:p`);
     if (pr > d.props.hi * 1.5)
-      out.push(mk(`${d.id}-burst`, 'erro', 'Sobrepressão no transmissor', `${pr.toFixed(2)} bar no transmissor 0–${d.props.hi} bar: risco de dano ao sensor.`, 'Alivie a bomba (botão Aliviar).', [], [`${d.id}:p`]));
+      out.push(
+        mk(
+          `${d.id}-burst`,
+          'erro',
+          'Sobrepressão no transmissor',
+          `${pr.toFixed(2)} bar no transmissor 0–${d.props.hi} bar: risco de dano ao sensor.`,
+          'Alivie a bomba (botão Aliviar).',
+          [],
+          [`${d.id}:p`],
+        ),
+      );
     else if (pr > d.props.hi * 1.001)
-      out.push(mk(`${d.id}-hi`, 'aviso', 'Pressão acima da faixa do transmissor', `${pr.toFixed(2)} bar; a faixa vai até ${d.props.hi} bar.`, `Mantenha a bomba até ${d.props.hi} bar.`, [], [`${d.id}:p`]));
+      out.push(
+        mk(
+          `${d.id}-hi`,
+          'aviso',
+          'Pressão acima da faixa do transmissor',
+          `${pr.toFixed(2)} bar; a faixa vai até ${d.props.hi} bar.`,
+          `Mantenha a bomba até ${d.props.hi} bar.`,
+          [],
+          [`${d.id}:p`],
+        ),
+      );
   }
 
   /* ── Entrada de sensor de Tx / indicador ── */
@@ -287,62 +665,202 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
     const envol = [ip, im, ...[...P, ...M].map(C)];
     if (!P.length && !M.length) continue;
     if (ins(P).length || ins(M).length) {
-      out.push(mk(`${d.id}-in`, 'erro', `Entrada do ${tag} na ENTRADA do CAPPO`, `Para testar o ${tag} o CAPPO precisa SIMULAR o sensor: isso é a SAÍDA.`, d.props.input === 'TC' ? 'TC +: borne 2 da SAÍDA; TC −: borne 3 da SAÍDA.' : 'RTD A: borne 3 da SAÍDA; RTD B: borne 1 da SAÍDA.', d.props.input === 'TC' ? [C('out2'), C('out3')] : [C('out3'), C('out1')], envol));
+      out.push(
+        mk(
+          `${d.id}-in`,
+          'erro',
+          `Entrada do ${tag} na ENTRADA do CAPPO`,
+          `Para testar o ${tag} o CAPPO precisa SIMULAR o sensor: isso é a SAÍDA.`,
+          d.props.input === 'TC'
+            ? 'TC +: borne 2 da SAÍDA; TC −: borne 3 da SAÍDA.'
+            : 'RTD A: borne 3 da SAÍDA; RTD B: borne 1 da SAÍDA.',
+          d.props.input === 'TC' ? [C('out2'), C('out3')] : [C('out3'), C('out1')],
+          envol,
+        ),
+      );
       continue;
     }
     if (has(P, 'out4') || has(M, 'out4')) {
-      out.push(mk(`${d.id}-o4`, 'erro', 'Borne 4 da SAÍDA não é usado', 'A SAÍDA usa só os bornes 1, 2 e 3.', d.props.input === 'TC' ? 'TC: bornes 2(+) e 3(−).' : 'RTD/Ω: bornes 3 e 1.', d.props.input === 'TC' ? [C('out2'), C('out3')] : [C('out3'), C('out1')], envol));
+      out.push(
+        mk(
+          `${d.id}-o4`,
+          'erro',
+          'Borne 4 da SAÍDA não é usado',
+          'A SAÍDA usa só os bornes 1, 2 e 3.',
+          d.props.input === 'TC' ? 'TC: bornes 2(+) e 3(−).' : 'RTD/Ω: bornes 3 e 1.',
+          d.props.input === 'TC' ? [C('out2'), C('out3')] : [C('out3'), C('out1')],
+          envol,
+        ),
+      );
       continue;
     }
     if (d.props.input === 'TC') {
       if (has(P, 'out3') && has(M, 'out2')) {
-        out.push(mk(`${d.id}-inv`, 'erro', 'Simulação de TC invertida', `A entrada + do ${tag} está no borne 3 e a − no borne 2 da SAÍDA.`, 'TC +: borne 2 da SAÍDA; TC − (vermelho): borne 3.', [C('out2'), C('out3')], envol));
+        out.push(
+          mk(
+            `${d.id}-inv`,
+            'erro',
+            'Simulação de TC invertida',
+            `A entrada + do ${tag} está no borne 3 e a − no borne 2 da SAÍDA.`,
+            'TC +: borne 2 da SAÍDA; TC − (vermelho): borne 3.',
+            [C('out2'), C('out3')],
+            envol,
+          ),
+        );
         continue;
       }
       if (!(has(P, 'out2') && has(M, 'out3'))) {
-        out.push(mk(`${d.id}-bad`, 'erro', 'Bornes errados para simular TC', 'A simulação de termopar sai entre os bornes 2(+) e 3(−).', 'TC +: borne 2 da SAÍDA; TC −: borne 3.', [C('out2'), C('out3')], envol));
+        out.push(
+          mk(
+            `${d.id}-bad`,
+            'erro',
+            'Bornes errados para simular TC',
+            'A simulação de termopar sai entre os bornes 2(+) e 3(−).',
+            'TC +: borne 2 da SAÍDA; TC −: borne 3.',
+            [C('out2'), C('out3')],
+            envol,
+          ),
+        );
         continue;
       }
       if (on && o.fn === 'tc' && o.tcType !== d.props.tcType) {
-        out.push(mk(`${d.id}-type`, 'erro', 'Tipo simulado diferente do sensor do ' + tag, `O ${tag} espera TC ${d.props.tcType} e a Saída simula TC ${o.tcType}.`, `Saída › Termopar › ${d.props.tcType}.`, [], envol));
+        out.push(
+          mk(
+            `${d.id}-type`,
+            'erro',
+            'Tipo simulado diferente do sensor do ' + tag,
+            `O ${tag} espera TC ${d.props.tcType} e a Saída simula TC ${o.tcType}.`,
+            `Saída › Termopar › ${d.props.tcType}.`,
+            [],
+            envol,
+          ),
+        );
         continue;
       }
       if (on && (eo.kind === 'rtd' || eo.kind === 'ohm')) {
-        out.push(mk(`${d.id}-kind`, 'erro', 'Saída simula RTD, mas o sensor é TC', `O ${tag} tem entrada de termopar.`, `Saída › Termopar › ${d.props.tcType}.`, [], envol));
+        out.push(
+          mk(
+            `${d.id}-kind`,
+            'erro',
+            'Saída simula RTD, mas o sensor é TC',
+            `O ${tag} tem entrada de termopar.`,
+            `Saída › Termopar › ${d.props.tcType}.`,
+            [],
+            envol,
+          ),
+        );
         continue;
       }
       if (on && o.fn !== 'tc' && eo.kind !== 'tc' && eo.kind !== 'v') {
-        out.push(mk(`${d.id}-cfg`, 'aviso', 'Saída não está simulando Termopar', `Ligação certa; falta configurar a Saída.`, `Saída › Termopar › ${d.props.tcType}.`, [], envol));
+        out.push(
+          mk(
+            `${d.id}-cfg`,
+            'aviso',
+            'Saída não está simulando Termopar',
+            `Ligação certa; falta configurar a Saída.`,
+            `Saída › Termopar › ${d.props.tcType}.`,
+            [],
+            envol,
+          ),
+        );
         continue;
       }
     } else {
       if (has(P, 'out1') && has(M, 'out3')) {
-        out.push(mk(`${d.id}-exc`, 'erro', 'Excitação de RTD invertida', 'A corrente de excitação deve ENTRAR no borne 3 e sair pelo 1.', 'RTD A (vermelho) no borne 3 da SAÍDA; RTD B (branco) no borne 1.', [C('out3'), C('out1')], envol));
+        out.push(
+          mk(
+            `${d.id}-exc`,
+            'erro',
+            'Excitação de RTD invertida',
+            'A corrente de excitação deve ENTRAR no borne 3 e sair pelo 1.',
+            'RTD A (vermelho) no borne 3 da SAÍDA; RTD B (branco) no borne 1.',
+            [C('out3'), C('out1')],
+            envol,
+          ),
+        );
         continue;
       }
       if (!(has(P, 'out3') && has(M, 'out1'))) {
-        out.push(mk(`${d.id}-bad`, 'erro', 'Bornes errados para simular RTD', 'A simulação Ω/RTD é a 2 fios entre os bornes 3 e 1 da SAÍDA.', 'RTD A no borne 3; RTD B no borne 1 da SAÍDA.', [C('out3'), C('out1')], envol));
+        out.push(
+          mk(
+            `${d.id}-bad`,
+            'erro',
+            'Bornes errados para simular RTD',
+            'A simulação Ω/RTD é a 2 fios entre os bornes 3 e 1 da SAÍDA.',
+            'RTD A no borne 3; RTD B no borne 1 da SAÍDA.',
+            [C('out3'), C('out1')],
+            envol,
+          ),
+        );
         continue;
       }
       if (on && eo.kind === 'tc') {
-        out.push(mk(`${d.id}-kind`, 'erro', 'Saída simula TC, mas o sensor é Pt100', `O ${tag} tem entrada Pt100.`, 'Saída › Termorresistência › Pt100 IEC.', [], envol));
+        out.push(
+          mk(
+            `${d.id}-kind`,
+            'erro',
+            'Saída simula TC, mas o sensor é Pt100',
+            `O ${tag} tem entrada Pt100.`,
+            'Saída › Termorresistência › Pt100 IEC.',
+            [],
+            envol,
+          ),
+        );
         continue;
       }
       if (on && eo.kind === 'rtd' && o.rtdCurve !== 'Pt100 IEC') {
-        out.push(mk(`${d.id}-curve`, 'erro', 'Curva simulada diferente do sensor do ' + tag, `O ${tag} usa Pt100 α 0,00385 e a Saída simula ${o.rtdCurve}.`, 'Saída › Termorresistência › Pt100 IEC.', [], envol));
+        out.push(
+          mk(
+            `${d.id}-curve`,
+            'erro',
+            'Curva simulada diferente do sensor do ' + tag,
+            `O ${tag} usa Pt100 α 0,00385 e a Saída simula ${o.rtdCurve}.`,
+            'Saída › Termorresistência › Pt100 IEC.',
+            [],
+            envol,
+          ),
+        );
         continue;
       }
       if (on && eo.kind !== 'rtd' && eo.kind !== 'ohm') {
-        out.push(mk(`${d.id}-cfg`, 'aviso', 'Saída não está simulando RTD', 'Ligação certa; falta configurar a Saída.', 'Saída › Termorresistência › Pt100 IEC.', [], envol));
+        out.push(
+          mk(
+            `${d.id}-cfg`,
+            'aviso',
+            'Saída não está simulando RTD',
+            'Ligação certa; falta configurar a Saída.',
+            'Saída › Termorresistência › Pt100 IEC.',
+            [],
+            envol,
+          ),
+        );
         continue;
       }
       if (on && ev.out.excitation && !ev.out.excitation.ok) {
-        out.push(mk(`${d.id}-excr`, 'aviso', 'Excitação fora da faixa', `Excitação de ${ev.out.excitation.mA} mA. Até 500 Ω: 150 µA a 3 mA; até 4 kΩ: 100 a 400 µA.`, 'Use um instrumento com excitação compatível.', [], envol));
+        out.push(
+          mk(
+            `${d.id}-excr`,
+            'aviso',
+            'Excitação fora da faixa',
+            `Excitação de ${ev.out.excitation.mA} mA. Até 500 Ω: 150 µA a 3 mA; até 4 kΩ: 100 a 400 µA.`,
+            'Use um instrumento com excitação compatível.',
+            [],
+            envol,
+          ),
+        );
         continue;
       }
     }
     if (on && d.type === 'indicator' && ev.indicator[d.id]?.pv !== null)
-      out.push(mk(`${d.id}-ok`, 'ok', 'Indicador recebendo simulação', `Indicador mostra ${formatValue(ev.indicator[d.id].pv!, 0.1)} °C.`, ''));
+      out.push(
+        mk(
+          `${d.id}-ok`,
+          'ok',
+          'Indicador recebendo simulação',
+          `Indicador mostra ${formatValue(ev.indicator[d.id].pv!, 0.1)} °C.`,
+          '',
+        ),
+      );
   }
 
   /* ── Fonte 24 V ── */
@@ -351,15 +869,43 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
     const n = `${d.id}:-`;
     if (!nets.direct(p).length && !nets.direct(n).length) continue;
     if (N(p) === N(n)) {
-      out.push(mk(`${d.id}-short`, 'erro', 'Fonte de 24 V em curto', '+24 V e 0 V no mesmo nó. A fonte entra em limitação.', 'Desfaça o jumper. O + da fonte vai no Tx+.', [], [p, n]));
+      out.push(
+        mk(
+          `${d.id}-short`,
+          'erro',
+          'Fonte de 24 V em curto',
+          '+24 V e 0 V no mesmo nó. A fonte entra em limitação.',
+          'Desfaça o jumper. O + da fonte vai no Tx+.',
+          [],
+          [p, n],
+        ),
+      );
       continue;
     }
     if (cap(p).length) {
-      out.push(mk(`${d.id}-direct`, 'erro', 'Fonte ligada direto no CAPPO', `O +24 V está no ${B(cap(p)[0])} sem carga em série.`, 'Loop ativo: Fonte+ no Tx+ (ou carga+), Tx− no borne 2 e borne 3 na Fonte−.', [], [p, ...cap(p).map(C)]));
+      out.push(
+        mk(
+          `${d.id}-direct`,
+          'erro',
+          'Fonte ligada direto no CAPPO',
+          `O +24 V está no ${B(cap(p)[0])} sem carga em série.`,
+          'Loop ativo: Fonte+ no Tx+ (ou carga+), Tx− no borne 2 e borne 3 na Fonte−.',
+          [],
+          [p, ...cap(p).map(C)],
+        ),
+      );
       continue;
     }
     if (!d.props.on && (nets.direct(p).length || nets.direct(n).length))
-      out.push(mk(`${d.id}-off`, 'info', 'Fonte 24 V desligada', 'A fonte está ligada na malha, mas desligada.', 'Ligue a fonte no botão dela.'));
+      out.push(
+        mk(
+          `${d.id}-off`,
+          'info',
+          'Fonte 24 V desligada',
+          'A fonte está ligada na malha, mas desligada.',
+          'Ligue a fonte no botão dela.',
+        ),
+      );
   }
 
   /* ── Válvula (Saída mA) ── */
@@ -371,37 +917,115 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
     const envol = [p, n, ...[...P, ...M].map(C)];
     if (!P.length && !M.length) continue;
     if (ins(P).length || ins(M).length) {
-      out.push(mk(`${d.id}-in`, 'erro', 'Válvula ligada na ENTRADA', 'Para comandar a válvula, o CAPPO GERA mA: é a SAÍDA.', 'Passivo: Válvula+ no borne 1 e Válvula− no borne 2 da SAÍDA.', [C('out1'), C('out2')], envol));
+      out.push(
+        mk(
+          `${d.id}-in`,
+          'erro',
+          'Válvula ligada na ENTRADA',
+          'Para comandar a válvula, o CAPPO GERA mA: é a SAÍDA.',
+          'Passivo: Válvula+ no borne 1 e Válvula− no borne 2 da SAÍDA.',
+          [C('out1'), C('out2')],
+          envol,
+        ),
+      );
       continue;
     }
     if (has(P, 'out2') && has(M, 'out1')) {
-      out.push(mk(`${d.id}-inv`, 'erro', 'Válvula invertida', 'Válvula+ no borne 2 e Válvula− no borne 1: o posicionador bloqueia a corrente.', 'Válvula+ no borne 1 e Válvula− no borne 2 da SAÍDA.', [C('out1'), C('out2')], envol));
+      out.push(
+        mk(
+          `${d.id}-inv`,
+          'erro',
+          'Válvula invertida',
+          'Válvula+ no borne 2 e Válvula− no borne 1: o posicionador bloqueia a corrente.',
+          'Válvula+ no borne 1 e Válvula− no borne 2 da SAÍDA.',
+          [C('out1'), C('out2')],
+          envol,
+        ),
+      );
       continue;
     }
     if (has(M, 'out3', 'out4') || has(P, 'out3', 'out4')) {
-      out.push(mk(`${d.id}-bad`, 'erro', 'Válvula no borne errado', 'A corrente da SAÍDA usa os bornes 1(+) e 2(−) no loop passivo.', 'Válvula+ no borne 1 e Válvula− no borne 2 da SAÍDA.', [C('out1'), C('out2')], envol));
+      out.push(
+        mk(
+          `${d.id}-bad`,
+          'erro',
+          'Válvula no borne errado',
+          'A corrente da SAÍDA usa os bornes 1(+) e 2(−) no loop passivo.',
+          'Válvula+ no borne 1 e Válvula− no borne 2 da SAÍDA.',
+          [C('out1'), C('out2')],
+          envol,
+        ),
+      );
       continue;
     }
     const passive = has(P, 'out1') && has(M, 'out2');
     const active = devOfNet(p, 'supply24') && has(M, 'out2');
     if (!on) continue;
     if (eo.kind !== 'ma') {
-      out.push(mk(`${d.id}-cfg`, 'aviso', 'Saída não está em Corrente', 'A válvula precisa de 4–20 mA.', 'Saída › Corrente › PASSIVO e digite 4 a 20 mA.', [], envol));
+      out.push(
+        mk(
+          `${d.id}-cfg`,
+          'aviso',
+          'Saída não está em Corrente',
+          'A válvula precisa de 4–20 mA.',
+          'Saída › Corrente › PASSIVO e digite 4 a 20 mA.',
+          [],
+          envol,
+        ),
+      );
       continue;
     }
     if (passive && o.loop === 'ATIVO' && o.fn === 'ma') {
-      out.push(mk(`${d.id}-modeA`, 'erro', 'Válvula em loop passivo com a Saída em ATIVO', 'Em ATIVO o CAPPO espera fonte externa na malha.', 'Saída › Corrente › PASSIVO.', [], envol));
+      out.push(
+        mk(
+          `${d.id}-modeA`,
+          'erro',
+          'Válvula em loop passivo com a Saída em ATIVO',
+          'Em ATIVO o CAPPO espera fonte externa na malha.',
+          'Saída › Corrente › PASSIVO.',
+          [],
+          envol,
+        ),
+      );
       continue;
     }
     if (active && o.loop === 'PASSIVO' && o.fn === 'ma') {
-      out.push(mk(`${d.id}-modeP`, 'erro', 'Loop ativo com a Saída em PASSIVO', 'Há fonte externa na malha: a Saída deve estar em ATIVO.', 'Saída › Corrente › ATIVO.', [], envol));
+      out.push(
+        mk(
+          `${d.id}-modeP`,
+          'erro',
+          'Loop ativo com a Saída em PASSIVO',
+          'Há fonte externa na malha: a Saída deve estar em ATIVO.',
+          'Saída › Corrente › ATIVO.',
+          [],
+          envol,
+        ),
+      );
       continue;
     }
     const v = ev.valve[d.id];
-    if (v && v.mA > 3.6) out.push(mk(`${d.id}-ok`, 'ok', 'Válvula comandada', `${formatValue(v.mA, 0.01)} mA → ${Math.round(v.pos * 100)} % de abertura.`, ''));
+    if (v && v.mA > 3.6)
+      out.push(
+        mk(
+          `${d.id}-ok`,
+          'ok',
+          'Válvula comandada',
+          `${formatValue(v.mA, 0.01)} mA → ${Math.round(v.pos * 100)} % de abertura.`,
+          '',
+        ),
+      );
   }
   if (on && ev.out.loop && !ev.out.loop.closed && eo.kind === 'ma')
-    out.push(mk('outloop', 'info', 'Malha da SAÍDA aberta', 'A Saída em Corrente não tem carga ligada.', 'Passivo: carga+ no borne 1 e carga− no borne 2 da SAÍDA.', [C('out1'), C('out2')]));
+    out.push(
+      mk(
+        'outloop',
+        'info',
+        'Malha da SAÍDA aberta',
+        'A Saída em Corrente não tem carga ligada.',
+        'Passivo: carga+ no borne 1 e carga− no borne 2 da SAÍDA.',
+        [C('out1'), C('out2')],
+      ),
+    );
 
   /* ── Turbina ── */
   for (const d of devs('turbine')) {
@@ -410,20 +1034,69 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
     const envol = [`${d.id}:+`, `${d.id}:-`, ...[...P, ...M].map(C)];
     if (!P.length && !M.length) continue;
     if (outs(P).length || outs(M).length) {
-      out.push(mk(`${d.id}-out`, 'erro', 'Turbina ligada na SAÍDA', 'A frequência da turbina se mede na ENTRADA.', 'Pulso+ no borne 2 e Pulso− no borne 3 da ENTRADA.', [C('in2'), C('in3')], envol));
+      out.push(
+        mk(
+          `${d.id}-out`,
+          'erro',
+          'Turbina ligada na SAÍDA',
+          'A frequência da turbina se mede na ENTRADA.',
+          'Pulso+ no borne 2 e Pulso− no borne 3 da ENTRADA.',
+          [C('in2'), C('in3')],
+          envol,
+        ),
+      );
       continue;
     }
     if (has(P, 'in3') && has(M, 'in2')) {
-      out.push(mk(`${d.id}-inv`, 'erro', 'Turbina invertida', 'Pulso+ no borne 3 e Pulso− no borne 2: o CAPPO não dispara.', 'Pulso+ no borne 2 e Pulso− no borne 3 da ENTRADA.', [C('in2'), C('in3')], envol));
+      out.push(
+        mk(
+          `${d.id}-inv`,
+          'erro',
+          'Turbina invertida',
+          'Pulso+ no borne 3 e Pulso− no borne 2: o CAPPO não dispara.',
+          'Pulso+ no borne 2 e Pulso− no borne 3 da ENTRADA.',
+          [C('in2'), C('in3')],
+          envol,
+        ),
+      );
       continue;
     }
     if (!(has(P, 'in2') && has(M, 'in3'))) {
-      out.push(mk(`${d.id}-bad`, 'erro', 'Turbina no borne errado', 'Frequência e pulso usam os bornes 2(+) e 3(−).', 'Pulso+ no borne 2 e Pulso− no borne 3 da ENTRADA.', [C('in2'), C('in3')], envol));
+      out.push(
+        mk(
+          `${d.id}-bad`,
+          'erro',
+          'Turbina no borne errado',
+          'Frequência e pulso usam os bornes 2(+) e 3(−).',
+          'Pulso+ no borne 2 e Pulso− no borne 3 da ENTRADA.',
+          [C('in2'), C('in3')],
+          envol,
+        ),
+      );
       continue;
     }
     if (on && inp.fn !== 'freq' && inp.fn !== 'pulse')
-      out.push(mk(`${d.id}-cfg`, 'aviso', 'Entrada não está em Frequência', 'Turbina ligada certo; falta configurar.', 'Entrada › Frequência (pág. 2).', [], envol));
-    else if (on) out.push(mk(`${d.id}-ok`, 'ok', 'Turbina ligada corretamente', `${formatValue(ev.inputHz, 0.1)} Hz na entrada.`, ''));
+      out.push(
+        mk(
+          `${d.id}-cfg`,
+          'aviso',
+          'Entrada não está em Frequência',
+          'Turbina ligada certo; falta configurar.',
+          'Entrada › Frequência (pág. 2).',
+          [],
+          envol,
+        ),
+      );
+    else if (on)
+      out.push(
+        mk(
+          `${d.id}-ok`,
+          'ok',
+          'Turbina ligada corretamente',
+          `${formatValue(ev.inputHz, 0.1)} Hz na entrada.`,
+          '',
+        ),
+      );
   }
 
   /* ── Pressostato ── */
@@ -433,32 +1106,113 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
     const envol = [`${d.id}:C`, `${d.id}:NA`, ...[...Cc, ...NA].map(C)];
     if (!Cc.length && !NA.length) continue;
     if (ins(Cc).length || ins(NA).length) {
-      out.push(mk(`${d.id}-in`, 'erro', 'Contato do pressostato na ENTRADA', 'No Switch Teste o contato vai na SAÍDA; a ENTRADA fica para a pressão (CP).', 'C e NA nos bornes 2 e 3 da SAÍDA.', [C('out2'), C('out3')], envol));
+      out.push(
+        mk(
+          `${d.id}-in`,
+          'erro',
+          'Contato do pressostato na ENTRADA',
+          'No Switch Teste o contato vai na SAÍDA; a ENTRADA fica para a pressão (CP).',
+          'C e NA nos bornes 2 e 3 da SAÍDA.',
+          [C('out2'), C('out3')],
+          envol,
+        ),
+      );
       continue;
     }
     if (!(has(Cc, 'out2', 'out3') && has(NA, 'out2', 'out3'))) {
-      out.push(mk(`${d.id}-bad`, 'erro', 'Contato no borne errado', 'O Switch Teste lê o contato entre os bornes 2 e 3 da SAÍDA.', 'C e NA nos bornes 2 e 3 da SAÍDA.', [C('out2'), C('out3')], envol));
+      out.push(
+        mk(
+          `${d.id}-bad`,
+          'erro',
+          'Contato no borne errado',
+          'O Switch Teste lê o contato entre os bornes 2 e 3 da SAÍDA.',
+          'C e NA nos bornes 2 e 3 da SAÍDA.',
+          [C('out2'), C('out3')],
+          envol,
+        ),
+      );
       continue;
     }
     if (on && o.fn !== 'switch')
-      out.push(mk(`${d.id}-cfg`, 'aviso', 'Saída não está em Switch Teste', 'Contato ligado; falta configurar.', 'Saída › Switch Teste (pág. 2).', [], envol));
+      out.push(
+        mk(
+          `${d.id}-cfg`,
+          'aviso',
+          'Saída não está em Switch Teste',
+          'Contato ligado; falta configurar.',
+          'Saída › Switch Teste (pág. 2).',
+          [],
+          envol,
+        ),
+      );
   }
 
   /* ── Módulos CP ── */
   for (const d of devs('cpModule')) {
     const c = ev.cp[d.id];
     if (c.over)
-      out.push(mk(`${d.id}-over`, 'erro', `Sobrepressão no módulo de ${d.props.fs} bar`, `${c.bar.toFixed(2)} bar passa de 110% do fundo de escala: o CAPPO mostra OVER.`, 'Alivie a bomba. Use o módulo de 20 bar para pressões acima de 2 bar.', [], [`${d.id}:p`]));
+      out.push(
+        mk(
+          `${d.id}-over`,
+          'erro',
+          `Sobrepressão no módulo de ${d.props.fs} bar`,
+          `${c.bar.toFixed(2)} bar passa de 110% do fundo de escala: o CAPPO mostra OVER.`,
+          'Alivie a bomba. Use o módulo de 20 bar para pressões acima de 2 bar.',
+          [],
+          [`${d.id}:p`],
+        ),
+      );
     const hosed = bench.wires.some((w) => w.a === `${d.id}:p` || w.b === `${d.id}:p`);
     if (hosed && !c.slot)
-      out.push(mk(`${d.id}-plug`, 'info', 'Módulo CP sem plugue', 'A mangueira está ligada, mas o cabo do módulo não está no CAPPO.', 'Ligue o plugue do módulo no CP1 (ou CP2), embaixo do CAPPO.', [C('cp1'), C('cp2')], [`${d.id}:plug`]));
+      out.push(
+        mk(
+          `${d.id}-plug`,
+          'info',
+          'Módulo CP sem plugue',
+          'A mangueira está ligada, mas o cabo do módulo não está no CAPPO.',
+          'Ligue o plugue do módulo no CP1 (ou CP2), embaixo do CAPPO.',
+          [C('cp1'), C('cp2')],
+          [`${d.id}:plug`],
+        ),
+      );
   }
   if (on && (inp.fn === 'pressure' || inp.fn === 'leak') && ev.ch1.status === 'nomodule')
-    out.push(mk('in-nomod', 'aviso', `Sem módulo em ${inp.cp}`, `A Entrada lê ${inp.cp}, mas não há módulo encaixado.`, `Ligue o plugue do módulo CP no ${inp.cp}.`, [C(inp.cp.toLowerCase())]));
+    out.push(
+      mk(
+        'in-nomod',
+        'aviso',
+        `Sem módulo em ${inp.cp}`,
+        `A Entrada lê ${inp.cp}, mas não há módulo encaixado.`,
+        `Ligue o plugue do módulo CP no ${inp.cp}.`,
+        [C(inp.cp.toLowerCase())],
+      ),
+    );
   if (on && o.fn === 'pressure' && ev.ch2?.status === 'nomodule')
-    out.push(mk('out-nomod', 'aviso', `Sem módulo em ${o.cp}`, `A Saída (2ª entrada) lê ${o.cp}, mas não há módulo.`, `Ligue o plugue do módulo CP no ${o.cp}.`, [C(o.cp.toLowerCase())]));
-  if (on && (inp.fn === 'probe' || inp.fn === 'probeAux' || o.fn === 'probeAux') && (ev.ch1.note === 'PROBE' || ev.ch2?.note === 'PROBE'))
-    out.push(mk('noprobe', 'aviso', 'Smart Probe não conectada', 'A função Probe precisa da sonda no conector do topo.', 'Ligue o plugue da Smart Probe no topo do CAPPO.', [C('sp')]));
+    out.push(
+      mk(
+        'out-nomod',
+        'aviso',
+        `Sem módulo em ${o.cp}`,
+        `A Saída (2ª entrada) lê ${o.cp}, mas não há módulo.`,
+        `Ligue o plugue do módulo CP no ${o.cp}.`,
+        [C(o.cp.toLowerCase())],
+      ),
+    );
+  if (
+    on &&
+    (inp.fn === 'probe' || inp.fn === 'probeAux' || o.fn === 'probeAux') &&
+    (ev.ch1.note === 'PROBE' || ev.ch2?.note === 'PROBE')
+  )
+    out.push(
+      mk(
+        'noprobe',
+        'aviso',
+        'Smart Probe não conectada',
+        'A função Probe precisa da sonda no conector do topo.',
+        'Ligue o plugue da Smart Probe no topo do CAPPO.',
+        [C('sp')],
+      ),
+    );
 
   /* ── Jumpers entre ENTRADA e SAÍDA ── */
   for (const w of bench.wires) {
@@ -468,43 +1222,130 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
     const pair = [ta, tb].sort().join('-');
     const isIn = (t: string) => t.startsWith('in');
     if (isIn(ta) === isIn(tb)) {
-      if (pair === 'in2-in3') out.push(mk(`${w.id}-sh`, 'aviso', 'Entrada em curto (2-3)', 'Jumper entre os bornes 2 e 3 zera a medição.', 'Remova o jumper.', [], [w.a, w.b]));
+      if (pair === 'in2-in3')
+        out.push(
+          mk(
+            `${w.id}-sh`,
+            'aviso',
+            'Entrada em curto (2-3)',
+            'Jumper entre os bornes 2 e 3 zera a medição.',
+            'Remova o jumper.',
+            [],
+            [w.a, w.b],
+          ),
+        );
       continue;
     }
     const valid = new Set(['in2-out2', 'in3-out3']);
     const rtdLoop = (inp.fn === 'rtd' || inp.fn === 'ohm') && (eo.kind === 'rtd' || eo.kind === 'ohm');
     if (rtdLoop) ['in1-out3', 'in2-out3', 'in3-out1', 'in4-out1'].forEach((x) => valid.add(x));
     const maLoop = inp.fn === 'ma' && eo.kind === 'ma';
-    if (maLoop && inp.loop === 'PASSIVO' && o.loop === 'ATIVO') ['in1-out2', 'in2-out3'].forEach((x) => valid.add(x));
-    if (maLoop && inp.loop === 'ATIVO' && o.loop === 'PASSIVO') ['in2-out1', 'in3-out2'].forEach((x) => valid.add(x));
+    if (maLoop && inp.loop === 'PASSIVO' && o.loop === 'ATIVO')
+      ['in1-out2', 'in2-out3'].forEach((x) => valid.add(x));
+    if (maLoop && inp.loop === 'ATIVO' && o.loop === 'PASSIVO')
+      ['in2-out1', 'in3-out2'].forEach((x) => valid.add(x));
     if (pair === 'in2-out3' && !maLoop && !rtdLoop) {
-      out.push(mk(`${w.id}-inv`, 'erro', 'Loopback invertido', 'Saída 3 (−) está indo na Entrada 2 (+).', 'Saída 2 → Entrada 2 e Saída 3 → Entrada 3.', [C('in2'), C('out2'), C('in3'), C('out3')], [w.a, w.b]));
+      out.push(
+        mk(
+          `${w.id}-inv`,
+          'erro',
+          'Loopback invertido',
+          'Saída 3 (−) está indo na Entrada 2 (+).',
+          'Saída 2 → Entrada 2 e Saída 3 → Entrada 3.',
+          [C('in2'), C('out2'), C('in3'), C('out3')],
+          [w.a, w.b],
+        ),
+      );
       continue;
     }
     if (pair === 'in3-out2' && !(maLoop && inp.loop === 'ATIVO')) {
-      out.push(mk(`${w.id}-inv`, 'erro', 'Loopback invertido', 'Saída 2 (+) está indo na Entrada 3 (−).', 'Saída 2 → Entrada 2 e Saída 3 → Entrada 3.', [C('in2'), C('out2'), C('in3'), C('out3')], [w.a, w.b]));
+      out.push(
+        mk(
+          `${w.id}-inv`,
+          'erro',
+          'Loopback invertido',
+          'Saída 2 (+) está indo na Entrada 3 (−).',
+          'Saída 2 → Entrada 2 e Saída 3 → Entrada 3.',
+          [C('in2'), C('out2'), C('in3'), C('out3')],
+          [w.a, w.b],
+        ),
+      );
       continue;
     }
     if (!valid.has(pair))
-      out.push(mk(`${w.id}-jmp`, 'aviso', 'Jumper entre ENTRADA e SAÍDA', `${B(ta)} ↔ ${B(tb)} não é um loopback válido para as funções atuais.`, 'Loopback de V/TC/frequência: Saída 2 → Entrada 2 e Saída 3 → Entrada 3.', [C('in2'), C('out2'), C('in3'), C('out3')], [w.a, w.b]));
+      out.push(
+        mk(
+          `${w.id}-jmp`,
+          'aviso',
+          'Jumper entre ENTRADA e SAÍDA',
+          `${B(ta)} ↔ ${B(tb)} não é um loopback válido para as funções atuais.`,
+          'Loopback de V/TC/frequência: Saída 2 → Entrada 2 e Saída 3 → Entrada 3.',
+          [C('in2'), C('out2'), C('in3'), C('out3')],
+          [w.a, w.b],
+        ),
+      );
   }
   const lb2 = N(C('in2')) === N(C('out2'));
   const lb3 = N(C('in3')) === N(C('out3'));
   if (on && lb2 && lb3 && inp.fn && ev.ch1.status === 'ok')
-    out.push(mk('loopback-ok', 'ok', 'Loopback (autoteste) ativo', `A Entrada lê a própria Saída: ${formatValue(ev.ch1.value, ev.ch1.res)} ${ev.ch1.unit}.`, ''));
+    out.push(
+      mk(
+        'loopback-ok',
+        'ok',
+        'Loopback (autoteste) ativo',
+        `A Entrada lê a própria Saída: ${formatValue(ev.ch1.value, ev.ch1.res)} ${ev.ch1.unit}.`,
+        '',
+      ),
+    );
 
   /* ── Saída: excitação ── */
   if (on && ev.out.simReversed && !out.some((d) => d.id.endsWith('-exc')))
-    out.push(mk('simrev', 'erro', 'Excitação de RTD invertida', 'A corrente de excitação deve ENTRAR no borne 3 da SAÍDA e sair pelo 1.', 'Inverta os dois fios na SAÍDA: lado que excita no borne 3.', [C('out3'), C('out1')], [C('out1'), C('out3')]));
+    out.push(
+      mk(
+        'simrev',
+        'erro',
+        'Excitação de RTD invertida',
+        'A corrente de excitação deve ENTRAR no borne 3 da SAÍDA e sair pelo 1.',
+        'Inverta os dois fios na SAÍDA: lado que excita no borne 3.',
+        [C('out3'), C('out1')],
+        [C('out1'), C('out3')],
+      ),
+    );
 
   /* ── leituras ── */
   if (on && inp.fn === 'v' && ev.ch1.status === 'over')
-    out.push(mk('vover', 'aviso', 'Tensão acima da faixa', `Acima de ${V_RANGES[inp.vRange].max} ${V_RANGES[inp.vRange].unit}.`, 'Escolha uma faixa maior em Entrada › Tensão.'));
+    out.push(
+      mk(
+        'vover',
+        'aviso',
+        'Tensão acima da faixa',
+        `Acima de ${V_RANGES[inp.vRange].max} ${V_RANGES[inp.vRange].unit}.`,
+        'Escolha uma faixa maior em Entrada › Tensão.',
+      ),
+    );
   if (on && inp.fn === 'ma' && ev.ch1.status === 'over')
-    out.push(mk('maover', 'aviso', 'Corrente acima da faixa', inp.loop === 'PASSIVO' ? 'Loop passivo mede até 21 mA (pode ser curto na malha).' : 'Loop ativo mede até 51 mA.', 'Confira se não há curto entre os bornes 1 e 2.'));
+    out.push(
+      mk(
+        'maover',
+        'aviso',
+        'Corrente acima da faixa',
+        inp.loop === 'PASSIVO'
+          ? 'Loop passivo mede até 21 mA (pode ser curto na malha).'
+          : 'Loop ativo mede até 51 mA.',
+        'Confira se não há curto entre os bornes 1 e 2.',
+      ),
+    );
 
   if (!out.some((d) => d.nivel !== 'ok' && d.nivel !== 'info') && !anyWire)
-    out.push(mk('empty', 'info', 'Bancada sem ligações', 'Adicione equipamentos e ligue os cabos.', 'Toque num borne e depois em outro para criar um cabo.'));
+    out.push(
+      mk(
+        'empty',
+        'info',
+        'Bancada sem ligações',
+        'Adicione equipamentos e ligue os cabos.',
+        'Toque num borne e depois em outro para criar um cabo.',
+      ),
+    );
 
   // remove duplicados e ordena
   const seen = new Set<string>();

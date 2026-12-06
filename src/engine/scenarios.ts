@@ -16,7 +16,13 @@ export function cappoDevice(): Device {
   return makeDevice('cappo', CAPPO_ID, 0, 0);
 }
 
-function dev<K extends DeviceType>(type: K, id: string, x: number, y: number, props?: Partial<DevicePropsMap[K]>): Device {
+function dev<K extends DeviceType>(
+  type: K,
+  id: string,
+  x: number,
+  y: number,
+  props?: Partial<DevicePropsMap[K]>,
+): Device {
   const d = makeDevice(type, id, x, y);
   if (props) (d as { props: object }).props = { ...d.props, ...props };
   return d;
@@ -43,7 +49,11 @@ function scenario(
     summary,
     steps,
     build: (level, base) => {
-      const bench: Bench = { devices: [cappoDevice(), ...devices()], wires: level === 'equip' ? [] : wires(), ambient };
+      const bench: Bench = {
+        devices: [cappoDevice(), ...devices()],
+        wires: level === 'equip' ? [] : wires(),
+        ambient,
+      };
       // a configuração do usuário (cores, senha, idioma…) é preservada; só funções mudam
       const fresh = defaultCappo();
       let cappo: CappoState = {
@@ -59,8 +69,14 @@ function scenario(
   };
 }
 
-const withIn = (s: CappoState, p: Partial<CappoState['input']>): CappoState => ({ ...s, input: { ...s.input, ...p } });
-const withOut = (s: CappoState, p: Partial<CappoState['output']>): CappoState => ({ ...s, output: { ...s.output, ...p } });
+const withIn = (s: CappoState, p: Partial<CappoState['input']>): CappoState => ({
+  ...s,
+  input: { ...s.input, ...p },
+});
+const withOut = (s: CappoState, p: Partial<CappoState['output']>): CappoState => ({
+  ...s,
+  output: { ...s.output, ...p },
+});
 
 export const SCENARIOS: Scenario[] = [
   scenario(
@@ -74,7 +90,10 @@ export const SCENARIOS: Scenario[] = [
       'Ajuste o setpoint do forno e acompanhe a leitura.',
       'Teste: Config › Junta Refer. › CH1 EXT = 0 °C; depois Entrada › Termopar › K › EXTERNA. A leitura cai ~ a temperatura ambiente.',
     ],
-    () => [dev('oven', 'oven1', 440, 30, { setpoint: 200, temp: 23 }), dev('tc', 'tc1', 470, 300, { tcType: 'K' })],
+    () => [
+      dev('oven', 'oven1', 440, 30, { setpoint: 200, temp: 23 }),
+      dev('tc', 'tc1', 470, 300, { tcType: 'K' }),
+    ],
     () => [w('tc1:+', C('in2')), w('tc1:-', C('in3'))],
     (s) => withIn(s, { fn: 'tc', tcType: 'K', rj: 'INT' }),
   ),
@@ -87,7 +106,10 @@ export const SCENARIOS: Scenario[] = [
       'Vermelhos (lado A) nos bornes 1 e 2; brancos (lado B) nos bornes 3 e 4 da ENTRADA.',
       'Mude o setpoint do forno e compare com a tolerância do grau A.',
     ],
-    () => [dev('oven', 'oven1', 440, 30, { setpoint: 100, temp: 23 }), dev('rtd', 'rtd1', 460, 300, { wires: 4 })],
+    () => [
+      dev('oven', 'oven1', 440, 30, { setpoint: 100, temp: 23 }),
+      dev('rtd', 'rtd1', 460, 300, { wires: 4 }),
+    ],
     () => [w('rtd1:A1', C('in1')), w('rtd1:A2', C('in2')), w('rtd1:B1', C('in3')), w('rtd1:B2', C('in4'))],
     (s) => withIn(s, { fn: 'rtd', rtdCurve: 'Pt100 IEC', wires: 4 }),
   ),
@@ -103,7 +125,8 @@ export const SCENARIOS: Scenario[] = [
     ],
     () => [dev('txTemp', 'tt1', 450, 260)],
     () => [w('tt1:+', C('in1')), w('tt1:-', C('in2')), w('tt1:i+', C('out2')), w('tt1:i-', C('out3'))],
-    (s) => withOut(withIn(s, { fn: 'ma', loop: 'PASSIVO' }), { fn: 'tc', tcType: 'K', rj: 'INT', value: 250 }),
+    (s) =>
+      withOut(withIn(s, { fn: 'ma', loop: 'PASSIVO' }), { fn: 'tc', tcType: 'K', rj: 'INT', value: 250 }),
   ),
   scenario(
     's4',
@@ -217,7 +240,10 @@ export const SCENARIOS: Scenario[] = [
       'Bombeie ~10 bar. Marque "simular vazamento" na bomba.',
       'Toque START: o CAPPO conta o tempo e mostra inicial, final e diferença.',
     ],
-    () => [dev('pump', 'pump1', -320, 240, { pressure: 10, target: 10, leak: true }), dev('cpModule', 'cp1m', 100, 800, { fs: 20 })],
+    () => [
+      dev('pump', 'pump1', -320, 240, { pressure: 10, target: 10, leak: true }),
+      dev('cpModule', 'cp1m', 100, 800, { fs: 20 }),
+    ],
     () => [w('pump1:p1', 'cp1m:p', 'mangueira'), w('cp1m:plug', C('cp1'), 'plugue')],
     (s) => withIn({ ...s, config: { ...s.config, leakTime: 30 } }, { fn: 'leak', cp: 'CP1' }),
   ),
@@ -236,7 +262,23 @@ export const SCENARIOS: Scenario[] = [
     (s) =>
       withOut(
         withIn(
-          { ...s, config: { ...s.config, ramp: { type: 'v', start: 0, end: 100, step: 20, tUp: 2, tDown: 2, holdHigh: 3, holdLow: 3, cycles: 1 } } },
+          {
+            ...s,
+            config: {
+              ...s.config,
+              ramp: {
+                type: 'v',
+                start: 0,
+                end: 100,
+                step: 20,
+                tUp: 2,
+                tDown: 2,
+                holdHigh: 3,
+                holdLow: 3,
+                cycles: 1,
+              },
+            },
+          },
           { fn: 'v', vRange: 'mV210' },
         ),
         { fn: 'autoramp' },

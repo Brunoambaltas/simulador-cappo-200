@@ -136,7 +136,9 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     w: 170,
     h: 120,
     defaults: () => ({ coefs: { A: 3.9083e-3, B: -5.775e-7, C: -4.183e-12, R0: 100.012 }, inOven: true }),
-    terminals: () => [t('plug', 'Plugue', 'plugSmartProbe', 85, 120, PLUG, 'Plugue da Smart Probe (vai no topo do CAPPO)')],
+    terminals: () => [
+      t('plug', 'Plugue', 'plugSmartProbe', 85, 120, PLUG, 'Plugue da Smart Probe (vai no topo do CAPPO)'),
+    ],
     description: 'Sonda de referência com coeficientes de certificado. Plugue no conector do topo.',
   },
   txTemp: {
@@ -150,8 +152,24 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     terminals: (p) => [
       t('+', 'LOOP +', 'eletrico', 40, 170, RED, 'Loop + (alimentação 4–20 mA)'),
       t('-', 'LOOP −', 'eletrico', 85, 170, BLACK, 'Loop − (4–20 mA)'),
-      t('i+', p.input === 'TC' ? 'TC +' : 'RTD A', 'eletrico', 135, 170, p.input === 'TC' ? WHITE : RED, 'Entrada do sensor +'),
-      t('i-', p.input === 'TC' ? 'TC −' : 'RTD B', 'eletrico', 180, 170, p.input === 'TC' ? RED : WHITE, 'Entrada do sensor −'),
+      t(
+        'i+',
+        p.input === 'TC' ? 'TC +' : 'RTD A',
+        'eletrico',
+        135,
+        170,
+        p.input === 'TC' ? WHITE : RED,
+        'Entrada do sensor +',
+      ),
+      t(
+        'i-',
+        p.input === 'TC' ? 'TC −' : 'RTD B',
+        'eletrico',
+        180,
+        170,
+        p.input === 'TC' ? RED : WHITE,
+        'Entrada do sensor −',
+      ),
     ],
     description: 'Transmissor a 2 fios. Vem com erro de zero e span para você ajustar.',
   },
@@ -179,8 +197,24 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     h: 130,
     defaults: () => ({ input: 'Pt100', tcType: 'K' }),
     terminals: (p) => [
-      t('i+', p.input === 'TC' ? 'TC +' : 'RTD A', 'eletrico', 65, 130, p.input === 'TC' ? WHITE : RED, 'Entrada do sensor +'),
-      t('i-', p.input === 'TC' ? 'TC −' : 'RTD B', 'eletrico', 125, 130, p.input === 'TC' ? RED : WHITE, 'Entrada do sensor −'),
+      t(
+        'i+',
+        p.input === 'TC' ? 'TC +' : 'RTD A',
+        'eletrico',
+        65,
+        130,
+        p.input === 'TC' ? WHITE : RED,
+        'Entrada do sensor +',
+      ),
+      t(
+        'i-',
+        p.input === 'TC' ? 'TC −' : 'RTD B',
+        'eletrico',
+        125,
+        130,
+        p.input === 'TC' ? RED : WHITE,
+        'Entrada do sensor −',
+      ),
     ],
     description: 'Indicador alimentado pela rede; entrada TC ou Pt100 a 2 fios.',
   },
@@ -289,7 +323,9 @@ export function specOf<K extends DeviceType>(type: K): DeviceSpec<K> {
 
 export function terminalsOf(d: Device): Terminal[] {
   const spec = specOf(d.type) as DeviceSpec;
-  return spec.terminals(d.props as never).map((def) => ({ ...def, ref: `${d.id}:${def.id}`, deviceId: d.id }));
+  return spec
+    .terminals(d.props as never)
+    .map((def) => ({ ...def, ref: `${d.id}:${def.id}`, deviceId: d.id }));
 }
 
 export function internalLinks(d: Device): [string, string][] {

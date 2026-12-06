@@ -1,0 +1,200 @@
+import { expect, test, type Page } from '@playwright/test';
+import { pathToFileURL } from 'node:url';
+import path from 'node:path';
+
+const URL = pathToFileURL(path.resolve('dist-single/simulador-cappo-200.html')).href;
+
+function watchErrors(page: Page) {
+  const errs: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+  page.on('pageerror', (e) => errs.push(String(e)));
+  return errs;
+}
+
+async function fresh(page: Page) {
+  await page.goto(URL);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+}
+
+async function powerOn(page: Page) {
+  await page.getByTestId('power').click();
+  await page.getByRole('button', { name: /Tela de abertura/ }).click();
+  await expect(page.getByTestId('cappo-screen')).toHaveAttribute('data-screen', 'home');
+}
+
+const screen = (page: Page) => page.getByTestId('cappo-screen');
+
+async function backHome(page: Page) {
+  for (let i = 0; i < 8; i++) {
+    const id = await screen(page).getAttribute('data-screen');
+    if (id === 'home') return;
+    const esc = screen(page).getByRole('button', { name: 'ESC', exact: true });
+    const back = screen(page).locator('.s-title .back');
+    if (await esc.count()) await esc.first().click();
+    else if (await back.count()) await back.first().click();
+    else if (id === 'graph') await screen(page).getByRole('button', { name: 'BACK' }).click();
+    else if (id === 'help') await screen(page).getByRole('button', { name: 'Home' }).click();
+    else break;
+  }
+}
+
+test('HTML único abre offline, liga o CAPPO e não há erros no console', async ({ page }) => {
+  const errs = watchErrors(page);
+  await fresh(page);
+  await expect(page.getByRole('heading', { name: /Simulador CAPPO 200/ })).toBeVisible();
+  await powerOn(page);
+  await expect(screen(page).getByText('ECIL CAPPO 200')).toBeVisible();
+  // desligar
+  await page.getByTestId('power').click();
+  await expect(screen(page).getByText('DESLIGANDO O INSTRUMENTO')).toBeVisible();
+  expect(errs).toEqual([]);
+});
+
+test('negativo do termopar no borne 4: alerta, Desfazer remove o cabo e pisca o borne 3', async ({
+  page,
+}) => {
+  await fresh(page);
+  await page.getByRole('button', { name: 'Adicionar Termopar (ANSI)' }).click();
+  await page.getByRole('button', { name: 'Fio negativo (vermelho, ANSI)' }).click();
+  await page.locator('[data-ref="cappo:in4"]').click();
+  const dlg = page.getByRole('alertdialog');
+  await expect(dlg).toContainText('Negativo do termopar no borne errado');
+  await expect(page.locator('[data-wire]')).toHaveCount(1);
+  await dlg.getByRole('button', { name: 'Desfazer esta ligação' }).click();
+  await expect(page.locator('[data-wire]')).toHaveCount(0);
+  await expect(page.locator('[data-ref="cappo:in3"]')).toHaveClass(/flash/);
+});
+
+test('plugue no lugar errado é recusado com explicação', async ({ page }) => {
+  await fresh(page);
+  await page.getByRole('button', { name: 'Adicionar Módulo de pressão CP' }).click();
+  await page.getByRole('button', { name: /Plugue do módulo/ }).click();
+  await page.locator('[data-ref="cappo:in1"]').click();
+  await expect(page.getByRole('alertdialog')).toContainText('CP1 ou CP2');
+  await expect(page.locator('[data-wire]')).toHaveCount(0);
+});
+
+test('cenário 3 completo: ≈ 12,02 mA e Assistente sem erros', async ({ page }) => {
+  await fresh(page);
+  await page.getByRole('tab', { name: 'Cenários' }).click();
+  await page.locator('.scen').nth(2).getByRole('button', { name: 'Ligações + configurar CAPPO' }).click();
+  await expect(page.getByTestId('ch1').getByTestId('value')).toContainText(/12\.01[0-9]{2}/);
+  await expect(page.getByTestId('assistente').locator('[data-nivel="erro"]')).toHaveCount(0);
+});
+
+test('os 12 cenários montam sem erro no Assistente', async ({ page }) => {
+  const errs = watchErrors(page);
+  await fresh(page);
+  await page.getByRole('tab', { name: 'Cenários' }).click();
+  for (let i = 0; i < 12; i++) {
+    await page.locator('.scen').nth(i).getByRole('button', { name: 'Ligações + configurar CAPPO' }).click();
+    await page.waitForTimeout(300);
+    await expect(page.getByTestId('assistente').locator('[data-nivel="erro"]')).toHaveCount(0);
+    if (await page.getByRole('tab', { name: 'Cenários' }).isHidden())
+      await page.getByRole('button', { name: 'Abrir painel' }).click();
+  }
+  expect(errs).toEqual([]);
+});
+
+test('teclado numérico rejeita valor fora dos limites', async ({ page }) => {
+  await fresh(page);
+  await page.getByRole('tab', { name: 'Cenários' }).click();
+  await page.locator('.scen').nth(6).getByRole('button', { name: 'Ligações + configurar CAPPO' }).click();
+  await page.getByTestId('ch2').click();
+  for (const k of ['9', '9']) await screen(page).getByRole('button', { name: k, exact: true }).click();
+  await screen(page).getByRole('button', { name: 'Confirmar (E)' }).click();
+  await expect(screen(page).getByRole('alert')).toHaveText('FORA DOS LIMITES');
+  await screen(page).getByRole('button', { name: 'C', exact: true }).click();
+  for (const k of ['1', '6']) await screen(page).getByRole('button', { name: k, exact: true }).click();
+  await screen(page).getByRole('button', { name: 'Confirmar (E)' }).click();
+  await expect(page.getByTestId('ch2')).toContainText('16.0000');
+  await expect(page.getByText('16,00 mA → 75 %')).toBeVisible();
+});
+
+test('todos os ícones dos menus navegam sem erro no console', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errs = watchErrors(page);
+  await fresh(page);
+  await powerOn(page);
+  let n = 0;
+  for (const which of ['ENTRADA', 'SAÍDA', 'CONFIG'] as const) {
+    for (let pg = 0; pg < 2; pg++) {
+      const open = async () => {
+        await screen(page).locator('.s-foot').getByRole('button', { name: which }).click();
+        if (pg) await screen(page).getByRole('button', { name: 'Próxima página' }).click();
+      };
+      await open();
+      const icons = await screen(page)
+        .locator('[data-icon]')
+        .evaluateAll((els) => els.map((e) => e.getAttribute('data-icon')));
+      await backHome(page);
+      for (const id of icons) {
+        await open();
+        await screen(page).locator(`[data-icon="${id}"]`).click();
+        // percorre um nível: escolhe a 1ª opção de lista/diálogo, se houver
+        if ((await screen(page).getAttribute('data-screen')) === 'list')
+          await screen(page).locator('.s-list button').first().click();
+        if ((await screen(page).getAttribute('data-screen')) === 'dialog')
+          await screen(page).locator('.opts button').first().click();
+        await backHome(page);
+        await expect(screen(page)).toHaveAttribute('data-screen', 'home');
+        n++;
+      }
+    }
+  }
+  expect(n).toBe(12 + 14 + 16);
+  // ajuda por toque longo
+  await screen(page).locator('.s-foot').getByRole('button', { name: 'CONFIG' }).click();
+  await screen(page).locator('[data-icon="cfg:colors"]').hover();
+  await page.mouse.down();
+  await page.waitForTimeout(1700);
+  await page.mouse.up();
+  await expect(screen(page)).toHaveAttribute('data-screen', 'help');
+  await screen(page).getByRole('button', { name: 'Home' }).click();
+  await expect(screen(page)).toHaveAttribute('data-screen', 'home');
+  expect(errs).toEqual([]);
+});
+
+test('proteção por senha bloqueia ícone @mobile', async ({ page }) => {
+  await fresh(page);
+  await powerOn(page);
+  await page.getByRole('button', { name: 'Centralizar a tela do CAPPO' }).click();
+  await screen(page).locator('.s-foot').getByRole('button', { name: 'CONFIG' }).click();
+  await screen(page).getByRole('button', { name: 'Próxima página' }).click();
+  await screen(page).locator('[data-icon="cfg:protection"]').click();
+  for (const k of '1234') await screen(page).getByRole('button', { name: k, exact: true }).click();
+  await screen(page).getByRole('button', { name: 'Confirmar (E)' }).click();
+  await screen(page)
+    .getByRole('button', { name: /E · Termopar/ })
+    .click();
+  await expect(screen(page).getByRole('button', { name: /E · Termopar/ })).toContainText('BLOQ');
+  // ícone bloqueado mostra "ÍCONE PROTEGIDO"
+  await screen(page).locator('.s-title .back').click();
+  await screen(page).locator('.s-title .back').click();
+  await screen(page).locator('.s-foot').getByRole('button', { name: 'ENTRADA' }).click();
+  await screen(page).locator('[data-icon="in:tc"]').click();
+  await expect(screen(page).getByRole('status')).toHaveText('ÍCONE PROTEGIDO');
+  await screen(page).getByRole('button', { name: 'VOLTAR' }).click();
+  await screen(page).locator('.s-foot').getByRole('button', { name: 'CONFIG' }).click();
+  await screen(page).getByRole('button', { name: 'Próxima página' }).click();
+  await screen(page).locator('[data-icon="cfg:protection"]').click();
+  for (const k of '1234') await screen(page).getByRole('button', { name: k, exact: true }).click();
+  await screen(page).getByRole('button', { name: 'Confirmar (E)' }).click();
+  await expect(screen(page).getByRole('button', { name: /E · Termopar/ })).toContainText('BLOQ');
+});
+
+test('layout de celular 390×780: gaveta, cenário e tela do CAPPO @mobile', async ({ page }) => {
+  const errs = watchErrors(page);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await fresh(page);
+  await page.getByRole('button', { name: 'Abrir painel' }).click();
+  await page.getByRole('tab', { name: 'Cenários' }).click();
+  await page.locator('.scen').first().getByRole('button', { name: 'Ligações + configurar CAPPO' }).click();
+  await expect(page.locator('.side')).not.toHaveClass(/open/);
+  await page.getByRole('button', { name: 'Centralizar a tela do CAPPO' }).click();
+  await expect(screen(page)).toBeInViewport();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(overflow).toBe(false);
+  expect(errs).toEqual([]);
+});

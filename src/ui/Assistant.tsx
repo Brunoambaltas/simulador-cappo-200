@@ -18,7 +18,11 @@ export function Assistant() {
           {nWarn > 0 && <span style={{ color: 'var(--aviso)' }}>{nWarn} aviso(s)</span>}
           {nErr + nWarn === 0 && <span style={{ color: 'var(--ok)' }}>tudo certo</span>}
         </span>
-        <button aria-label={open ? 'Recolher assistente' : 'Abrir assistente'} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button
+          aria-label={open ? 'Recolher assistente' : 'Abrir assistente'}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
           {open ? '▾' : '▴'}
         </button>
       </header>

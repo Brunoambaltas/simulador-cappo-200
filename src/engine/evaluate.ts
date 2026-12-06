@@ -112,11 +112,28 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
         break;
       }
       case 'decade':
-        els.push({ id: `${id}/r`, owner: id, kind: 'res', a: `${id}:a`, b: `${id}:b`, emf: 0, R: d.props.ohms });
+        els.push({
+          id: `${id}/r`,
+          owner: id,
+          kind: 'res',
+          a: `${id}:a`,
+          b: `${id}:b`,
+          emf: 0,
+          R: d.props.ohms,
+        });
         break;
       case 'supply24':
         if (d.props.on)
-          els.push({ id: `${id}/v`, owner: id, kind: 'vsrc', a: `${id}:-`, b: `${id}:+`, emf: 24, R: 0.05, limit: 100 });
+          els.push({
+            id: `${id}/v`,
+            owner: id,
+            kind: 'vsrc',
+            a: `${id}:-`,
+            b: `${id}:+`,
+            emf: 24,
+            R: 0.05,
+            limit: 100,
+          });
         break;
       case 'turbine':
         els.push({
@@ -133,7 +150,15 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
         break;
       case 'pswitch':
         if (d.props.closed)
-          els.push({ id: `${id}/sw`, owner: id, kind: 'switch', a: `${id}:C`, b: `${id}:NA`, emf: 0, R: 0.05 });
+          els.push({
+            id: `${id}/sw`,
+            owner: id,
+            kind: 'switch',
+            a: `${id}:C`,
+            b: `${id}:NA`,
+            emf: 0,
+            R: 0.05,
+          });
         break;
     }
   }
@@ -148,11 +173,28 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
         const tj = o.rj === 'INT' ? amb : s.config.rjExt.ch2;
         const type = o.fn === 'autoramp' ? o.tcType : o.tcType;
         const mv = tcEmf(type, eo.value) - tcEmf(type, tj);
-        els.push({ id: 'out/v', owner: CAPPO_ID, kind: 'vsrc', a: C('out3'), b: C('out2'), emf: mv / 1000, R: 0.01 });
+        els.push({
+          id: 'out/v',
+          owner: CAPPO_ID,
+          kind: 'vsrc',
+          a: C('out3'),
+          b: C('out2'),
+          emf: mv / 1000,
+          R: 0.01,
+        });
         break;
       }
       case 'v':
-        els.push({ id: 'out/v', owner: CAPPO_ID, kind: 'vsrc', a: C('out3'), b: C('out2'), emf: eo.value / 1000, R: 0.01, limit: 10 });
+        els.push({
+          id: 'out/v',
+          owner: CAPPO_ID,
+          kind: 'vsrc',
+          a: C('out3'),
+          b: C('out2'),
+          emf: eo.value / 1000,
+          R: 0.01,
+          limit: 10,
+        });
         break;
       case 'rtd':
       case 'ohm': {
@@ -163,15 +205,46 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
       case 'ma':
         outEl =
           o.loop === 'PASSIVO'
-            ? { id: 'out/i', owner: CAPPO_ID, kind: 'isrc', a: C('out2'), b: C('out1'), emf: 24, R: 0, regulate: eo.value, forwardOnly: true }
-            : { id: 'out/i', owner: CAPPO_ID, kind: 'isrc', a: C('out2'), b: C('out3'), emf: 0, R: 0, regulate: eo.value, compliance: 2, forwardOnly: true };
+            ? {
+                id: 'out/i',
+                owner: CAPPO_ID,
+                kind: 'isrc',
+                a: C('out2'),
+                b: C('out1'),
+                emf: 24,
+                R: 0,
+                regulate: eo.value,
+                forwardOnly: true,
+              }
+            : {
+                id: 'out/i',
+                owner: CAPPO_ID,
+                kind: 'isrc',
+                a: C('out2'),
+                b: C('out3'),
+                emf: 0,
+                R: 0,
+                regulate: eo.value,
+                compliance: 2,
+                forwardOnly: true,
+              };
         els.push(outEl);
         break;
       case 'freq':
       case 'pulse': {
         const hz = eo.kind === 'freq' ? eo.value : eo.value / Math.max(1, s.config.pulseOut.time);
         const amp = eo.kind === 'freq' ? s.config.freqOutAmp : s.config.pulseOut.amp;
-        els.push({ id: 'out/f', owner: CAPPO_ID, kind: 'freq', a: C('out3'), b: C('out2'), emf: 0, R: 50, freq: hz, amp });
+        els.push({
+          id: 'out/f',
+          owner: CAPPO_ID,
+          kind: 'freq',
+          a: C('out3'),
+          b: C('out2'),
+          emf: 0,
+          R: 50,
+          freq: hz,
+          amp,
+        });
         break;
       }
     }
@@ -190,7 +263,12 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
   }
 
   /* ── leitura de sensor por um instrumento (Tx / indicador) ── */
-  const readSensor = (devId: string, input: 'TC' | 'Pt100', tcType: Parameters<typeof tcEmf>[0], exc: number) => {
+  const readSensor = (
+    devId: string,
+    input: 'TC' | 'Pt100',
+    tcType: Parameters<typeof tcEmf>[0],
+    exc: number,
+  ) => {
     const p = N(`${devId}:i+`);
     const n = N(`${devId}:i-`);
     if (input === 'TC') {
@@ -215,11 +293,22 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
     else {
       const f = (r.pv - lo) / (hi - lo);
       set = 4 + 16 * f + zeroErr + spanErr * f;
-      if (set > 20.5) (set = 20.5), (over = true);
-      if (set < 3.8) (set = 3.8), (over = true);
+      if (set > 20.5) ((set = 20.5), (over = true));
+      if (set < 3.8) ((set = 3.8), (over = true));
     }
     txSet[d.id] = { set, pv: r.pv, burnout: r.pv === null, over };
-    els.push({ id: `${d.id}/tx`, owner: d.id, kind: 'tx', a: `${d.id}:+`, b: `${d.id}:-`, emf: 0, R: 0, regulate: set, compliance: 10, forwardOnly: true });
+    els.push({
+      id: `${d.id}/tx`,
+      owner: d.id,
+      kind: 'tx',
+      a: `${d.id}:+`,
+      b: `${d.id}:-`,
+      emf: 0,
+      R: 0,
+      regulate: set,
+      compliance: 10,
+      forwardOnly: true,
+    });
   }
   for (const d of byType(bench, 'txPress')) {
     const p = pressureAt(`${d.id}:p`);
@@ -227,13 +316,34 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
     const f = (p - lo) / (hi - lo);
     let set = 4 + 16 * f + zeroErr + spanErr * f;
     let over = false;
-    if (set > 20.5) (set = 20.5), (over = true);
-    if (set < 3.8) (set = 3.8), (over = true);
+    if (set > 20.5) ((set = 20.5), (over = true));
+    if (set < 3.8) ((set = 3.8), (over = true));
     txSet[d.id] = { set, pv: p, burnout: false, over };
-    els.push({ id: `${d.id}/tx`, owner: d.id, kind: 'tx', a: `${d.id}:+`, b: `${d.id}:-`, emf: 0, R: 0, regulate: set, compliance: 10, forwardOnly: true });
+    els.push({
+      id: `${d.id}/tx`,
+      owner: d.id,
+      kind: 'tx',
+      a: `${d.id}:+`,
+      b: `${d.id}:-`,
+      emf: 0,
+      R: 0,
+      regulate: set,
+      compliance: 10,
+      forwardOnly: true,
+    });
   }
   for (const d of byType(bench, 'valve')) {
-    els.push({ id: `${d.id}/load`, owner: d.id, kind: 'load', a: `${d.id}:+`, b: `${d.id}:-`, emf: 0, R: 50, compliance: 8, forwardOnly: true });
+    els.push({
+      id: `${d.id}/load`,
+      owner: d.id,
+      kind: 'load',
+      a: `${d.id}:+`,
+      b: `${d.id}:-`,
+      emf: 0,
+      R: 50,
+      compliance: 8,
+      forwardOnly: true,
+    });
   }
 
   for (const [id, t] of Object.entries(txSet)) {
@@ -244,7 +354,11 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
   }
   const valve: Evaluation['valve'] = {};
   for (const d of byType(bench, 'valve')) {
-    const loop = loopCurrent(els, N, els.find((e) => e.id === `${d.id}/load`)!);
+    const loop = loopCurrent(
+      els,
+      N,
+      els.find((e) => e.id === `${d.id}/load`)!,
+    );
     const mA = Math.max(0, loop.mA);
     const pos = mA < 3.6 ? 0 : Math.min(1, Math.max(0, (mA - 4) / 16));
     valve[d.id] = { mA, pos, loop };
@@ -280,17 +394,28 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
     const z = applyZero ? s.rt.zero[slot] : 0;
     const v = bar - z;
     const fs = m.props.fs;
-    if (bar > 1.1 * fs) return { status: 'over', value: barTo(v, unitP), unit: unitP, res, base: v, note: 'OVER' };
-    if (bar < PRESS_MODULES[fs].min * 1.05) return { status: 'under', value: barTo(v, unitP), unit: unitP, res, base: v };
-    return { status: 'ok', value: barTo(v, unitP), unit: unitP, res, base: v, note: z !== 0 ? '(Z)' : undefined };
+    if (bar > 1.1 * fs)
+      return { status: 'over', value: barTo(v, unitP), unit: unitP, res, base: v, note: 'OVER' };
+    if (bar < PRESS_MODULES[fs].min * 1.05)
+      return { status: 'under', value: barTo(v, unitP), unit: unitP, res, base: v };
+    return {
+      status: 'ok',
+      value: barTo(v, unitP),
+      unit: unitP,
+      res,
+      base: v,
+      note: z !== 0 ? '(Z)' : undefined,
+    };
   };
 
   const probeReading = (idx: 1 | 2 | 3): ChReading => {
     const other = nets.plug.get(C('sp'));
     const d = other ? nets.devices.get(other.split(':')[0]) : undefined;
-    if (!d || d.type !== 'smartProbe') return { status: 'nomodule', value: 0, unit: tu, res: 0.001, base: 0, note: 'PROBE' };
+    if (!d || d.type !== 'smartProbe')
+      return { status: 'nomodule', value: 0, unit: tu, res: 0.001, base: 0, note: 'PROBE' };
     const cfg = s.config.probes[idx - 1];
-    if (cfg.type !== 'Pt100') return { status: 'error', value: 0, unit: tu, res: 0.001, base: 0, note: 'TIPO' };
+    if (cfg.type !== 'Pt100')
+      return { status: 'error', value: 0, unit: tu, res: 0.001, base: 0, note: 'TIPO' };
     const R = cvdResistance(d.props.coefs, sensorTemp(d.id));
     const T = cvdTemperature({ A: cfg.A, B: cfg.B, C: cfg.C, R0: cfg.R0 }, R);
     return { status: 'ok', value: tempOut(T, tu), unit: tu, res: 0.001, base: T };
@@ -337,15 +462,28 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
       case 'escalaX': {
         if (inp.fn === 'escalaX' && s.config.escalaX.type === 'V') {
           const v = voltageBetween(els, N, p2, p3);
-          if (v === null) return { status: 'open', value: 0, unit: s.config.escalaX.unit, res: 0.01, base: NaN };
-          return { status: 'ok', value: escalaXForward(v, s.config.escalaX), unit: s.config.escalaX.unit, res: 0.01, base: v };
+          if (v === null)
+            return { status: 'open', value: 0, unit: s.config.escalaX.unit, res: 0.01, base: NaN };
+          return {
+            status: 'ok',
+            value: escalaXForward(v, s.config.escalaX),
+            unit: s.config.escalaX.unit,
+            res: 0.01,
+            base: v,
+          };
         }
         inLoop = loopCurrent(els, N, meter!);
         const max = inp.loop === 'PASSIVO' ? 21 : 51;
         const mA = Number.isFinite(inLoop.mA) ? inLoop.mA : 99;
         const status: ChStatus = mA > max ? 'over' : 'ok';
         if (inp.fn === 'escalaX')
-          return { status, value: escalaXForward(mA, s.config.escalaX), unit: s.config.escalaX.unit, res: 0.01, base: mA };
+          return {
+            status,
+            value: escalaXForward(mA, s.config.escalaX),
+            unit: s.config.escalaX.unit,
+            res: 0.01,
+            base: mA,
+          };
         return { status, value: mA, unit: 'mA', res: 0.0001, base: mA };
       }
       case 'v': {
@@ -367,7 +505,8 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
       case 'pulse': {
         const f = freqBetween(els, N, p2, p3);
         inputHz = f && !f.reversed && f.amp >= 2 ? f.hz : 0;
-        if (inp.fn === 'pulse') return { status: 'ok', value: s.rt.pulseCount, unit: 'pulsos', res: 1, base: inputHz };
+        if (inp.fn === 'pulse')
+          return { status: 'ok', value: s.rt.pulseCount, unit: 'pulsos', res: 1, base: inputHz };
         if (!f) return { status: 'open', value: 0, unit: 'Hz', res: 0.01, base: NaN };
         const res = inputHz < 1000 ? 0.01 : inputHz < 10000 ? 0.1 : 1;
         if (inputHz > 50000) return { status: 'over', value: inputHz, unit: 'Hz', res, base: inputHz };
@@ -386,9 +525,11 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
     const n1 = N(C('out1'));
     const readers: { src: string; sink: string; exc: number }[] = [];
     for (const d of byType(bench, 'txTemp'))
-      if (d.props.input === 'Pt100') readers.push({ src: N(`${d.id}:i+`), sink: N(`${d.id}:i-`), exc: EXC_TX });
+      if (d.props.input === 'Pt100')
+        readers.push({ src: N(`${d.id}:i+`), sink: N(`${d.id}:i-`), exc: EXC_TX });
     for (const d of byType(bench, 'indicator'))
-      if (d.props.input === 'Pt100') readers.push({ src: N(`${d.id}:i+`), sink: N(`${d.id}:i-`), exc: EXC_IND });
+      if (d.props.input === 'Pt100')
+        readers.push({ src: N(`${d.id}:i+`), sink: N(`${d.id}:i-`), exc: EXC_IND });
     if (inp.fn === 'rtd' || inp.fn === 'ohm')
       readers.push({
         src: N(C('in1')),

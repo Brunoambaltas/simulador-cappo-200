@@ -1,6 +1,19 @@
 /** Unidades de pressão do CAPPO 200 — fator de conversão a partir de 1 bar. */
 export const PRESSURE_UNITS = [
-  'mbar', 'bar', 'kPa', 'kg/cm²', 'mmHg', 'cmHg', 'mmH2O', 'cmH2O', 'mH2O', 'Torr', 'inHg', 'inH2O', 'atm', 'psi',
+  'mbar',
+  'bar',
+  'kPa',
+  'kg/cm²',
+  'mmHg',
+  'cmHg',
+  'mmH2O',
+  'cmH2O',
+  'mH2O',
+  'Torr',
+  'inHg',
+  'inH2O',
+  'atm',
+  'psi',
 ] as const;
 export type PressureUnit = (typeof PRESSURE_UNITS)[number];
 

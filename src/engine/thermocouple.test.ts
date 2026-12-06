@@ -46,14 +46,21 @@ describe('termopares: ida e volta FEM → T → FEM em toda a faixa', () => {
 describe('polinômios inversos oficiais (sem refinamento) dentro do erro NIST', () => {
   // faixas de validade dos inversos NIST
   const dom: Record<string, [number, number]> = {
-    J: [-210, 1200], K: [-200, 1372], T: [-200, 400], E: [-200, 1000],
-    N: [-200, 1300], R: [-50, 1768], S: [-50, 1768], B: [250, 1820],
+    J: [-210, 1200],
+    K: [-200, 1372],
+    T: [-200, 400],
+    E: [-200, 1000],
+    N: [-200, 1300],
+    R: [-50, 1768],
+    S: [-50, 1768],
+    B: [250, 1820],
   };
   for (const type of TC_TYPES) {
     it(type, () => {
       const [a, b] = dom[type];
       let worst = 0;
-      for (let t = a; t <= b; t += 2) worst = Math.max(worst, Math.abs(tcTempInversePoly(type, tcEmf(type, t)) - t));
+      for (let t = a; t <= b; t += 2)
+        worst = Math.max(worst, Math.abs(tcTempInversePoly(type, tcEmf(type, t)) - t));
       expect(worst).toBeLessThan(0.1);
     });
   }

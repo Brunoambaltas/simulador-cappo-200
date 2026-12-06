@@ -23,7 +23,15 @@ function wireColor(w: Wire, terms: Map<string, Terminal>): { c: string; width: n
   return { c: dev?.color ?? '#e0a800', width: 5 };
 }
 
-const TerminalBtn = memo(function TerminalBtn({ t, pending, flash }: { t: Terminal; pending: boolean; flash: boolean }) {
+const TerminalBtn = memo(function TerminalBtn({
+  t,
+  pending,
+  flash,
+}: {
+  t: Terminal;
+  pending: boolean;
+  flash: boolean;
+}) {
   const click = useApp((s) => s.clickTerminal);
   const cls = t.kind === 'pneumatico' ? 'pneumatico' : t.kind.startsWith('plug') ? 'plug' : 'eletrico';
   return (
@@ -64,7 +72,11 @@ function DeviceFrame({ d }: { d: Device }) {
   };
   const onMove = (e: React.PointerEvent) => {
     if (!drag.current) return;
-    move(d.id, drag.current.dx + (e.clientX - drag.current.x) / k, drag.current.dy + (e.clientY - drag.current.y) / k);
+    move(
+      d.id,
+      drag.current.dx + (e.clientX - drag.current.x) / k,
+      drag.current.dy + (e.clientY - drag.current.y) / k,
+    );
   };
   const onUp = () => (drag.current = null);
   return (
@@ -78,9 +90,20 @@ function DeviceFrame({ d }: { d: Device }) {
         <CappoBody onDragStart={onDown} onDragMove={onMove} onDragEnd={onUp} />
       ) : (
         <>
-          <div className="dev-head" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+          <div
+            className="dev-head"
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+          >
             {spec.short}
-            <button className="x" aria-label={`Remover ${spec.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => remove(d.id)}>
+            <button
+              className="x"
+              aria-label={`Remover ${spec.name}`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => remove(d.id)}
+            >
               ×
             </button>
           </div>
@@ -88,7 +111,12 @@ function DeviceFrame({ d }: { d: Device }) {
         </>
       )}
       {terms.map((t) => (
-        <TerminalBtn key={t.ref + (flashSet.has(t.ref) ? flashKey : '')} t={t} pending={pending === t.ref} flash={flashSet.has(t.ref)} />
+        <TerminalBtn
+          key={t.ref + (flashSet.has(t.ref) ? flashKey : '')}
+          t={t}
+          pending={pending === t.ref}
+          flash={flashSet.has(t.ref)}
+        />
       ))}
     </div>
   );
@@ -106,13 +134,22 @@ export function Bench() {
   const focus = useApp((s) => s.focus);
   const ref = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const gesture = useRef<{ x: number; y: number; vx: number; vy: number; dist?: number; k?: number; moved: boolean } | null>(null);
+  const gesture = useRef<{
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    dist?: number;
+    k?: number;
+    moved: boolean;
+  } | null>(null);
   const [mouse, setMouse] = useState<{ x: number; y: number } | null>(null);
   const [panning, setPanning] = useState(false);
 
   const terms = useMemo(() => {
     const m = new Map<string, Terminal & { wx: number; wy: number }>();
-    for (const d of bench.devices) for (const t of terminalsOf(d)) m.set(t.ref, { ...t, wx: d.x + t.x, wy: d.y + t.y });
+    for (const d of bench.devices)
+      for (const t of terminalsOf(d)) m.set(t.ref, { ...t, wx: d.x + t.x, wy: d.y + t.y });
     return m;
   }, [bench.devices]);
 
@@ -147,8 +184,12 @@ export function Bench() {
       const c = b.devices.find((d) => d.id === CAPPO_ID)!;
       const sx = c.x + CAPPO_SCREEN.x;
       const sy = c.y + CAPPO_SCREEN.y;
-      const k = Math.min(MAX_K, Math.min(W / (CAPPO_SCREEN.w + 40), H / (CAPPO_SCREEN.h + 40)));
-      setView({ k, x: W / 2 - (sx + CAPPO_SCREEN.w / 2) * k, y: H / 2 - (sy + CAPPO_SCREEN.h / 2) * k });
+      const k = Math.min(MAX_K, Math.min(W / (CAPPO_SCREEN.w + 60), H / (CAPPO_SCREEN.h + 120)));
+      setView({
+        k,
+        x: W / 2 - (sx + CAPPO_SCREEN.w / 2) * k,
+        y: Math.max(10, H / 2 - (CAPPO_SCREEN.h * k) / 2 - 40) - sy * k,
+      });
       return;
     }
     let x0 = Infinity;
@@ -170,7 +211,11 @@ export function Bench() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const st = useApp.getState();
-      if ((e.key === 'Delete' || e.key === 'Backspace') && st.selectedWire && !(e.target instanceof HTMLInputElement)) {
+      if (
+        (e.key === 'Delete' || e.key === 'Backspace') &&
+        st.selectedWire &&
+        !(e.target instanceof HTMLInputElement)
+      ) {
         e.preventDefault();
         st.removeWire(st.selectedWire);
       }
@@ -199,7 +244,15 @@ export function Bench() {
     if (pts.length === 1) gesture.current = { x: e.clientX, y: e.clientY, vx: v.x, vy: v.y, moved: false };
     else if (pts.length === 2) {
       const [a, b] = pts;
-      gesture.current = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, vx: v.x, vy: v.y, dist: Math.hypot(a.x - b.x, a.y - b.y), k: v.k, moved: true };
+      gesture.current = {
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2,
+        vx: v.x,
+        vy: v.y,
+        dist: Math.hypot(a.x - b.x, a.y - b.y),
+        k: v.k,
+        moved: true,
+      };
     }
   };
   const onPointerMove = (e: React.PointerEvent) => {
@@ -273,9 +326,25 @@ export function Bench() {
             const isSel = w.id === selectedWire;
             return (
               <g key={w.id} data-wire={w.id}>
-                {isSel && <path d={d} stroke="#ffb300" strokeWidth={width + 10} fill="none" strokeLinecap="round" opacity={0.7} />}
+                {isSel && (
+                  <path
+                    d={d}
+                    stroke="#ffb300"
+                    strokeWidth={width + 10}
+                    fill="none"
+                    strokeLinecap="round"
+                    opacity={0.7}
+                  />
+                )}
                 <path d={d} stroke="#0008" strokeWidth={width + 2.5} fill="none" strokeLinecap="round" />
-                <path d={d} stroke={c} strokeWidth={width} fill="none" strokeLinecap="round" strokeDasharray={w.kind === 'mangueira' ? '0' : undefined} />
+                <path
+                  d={d}
+                  stroke={c}
+                  strokeWidth={width}
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeDasharray={w.kind === 'mangueira' ? '0' : undefined}
+                />
                 <path
                   className="hit"
                   d={d}
@@ -292,7 +361,13 @@ export function Bench() {
             );
           })}
           {pend && mouse && (
-            <path d={wirePath(pend.wx, pend.wy, mouse.x, mouse.y)} stroke="#333" strokeWidth={3} strokeDasharray="8 6" fill="none" />
+            <path
+              d={wirePath(pend.wx, pend.wy, mouse.x, mouse.y)}
+              stroke="#333"
+              strokeWidth={3}
+              strokeDasharray="8 6"
+              fill="none"
+            />
           )}
         </svg>
       </div>
@@ -320,16 +395,26 @@ export function Bench() {
       )}
 
       <div className="zoombar" onPointerDown={(e) => e.stopPropagation()}>
-        <button aria-label="Aproximar" onClick={() => zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1.25)}>
+        <button
+          aria-label="Aproximar"
+          onClick={() => zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1.25)}
+        >
           +
         </button>
-        <button aria-label="Afastar" onClick={() => zoomAt(window.innerWidth / 2, window.innerHeight / 2, 0.8)}>
+        <button
+          aria-label="Afastar"
+          onClick={() => zoomAt(window.innerWidth / 2, window.innerHeight / 2, 0.8)}
+        >
           −
         </button>
         <button aria-label="Enquadrar tudo" onClick={() => useApp.getState().requestFocus('fit')}>
           ⤢
         </button>
-        <button className="tela" aria-label="Centralizar a tela do CAPPO" onClick={() => useApp.getState().requestFocus('screen')}>
+        <button
+          className="tela"
+          aria-label="Centralizar a tela do CAPPO"
+          onClick={() => useApp.getState().requestFocus('screen')}
+        >
           TELA
         </button>
       </div>

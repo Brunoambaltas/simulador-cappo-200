@@ -9,7 +9,7 @@
     "build:single": "tsc -b && vite build --mode single",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "npm run build:single && playwright test",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

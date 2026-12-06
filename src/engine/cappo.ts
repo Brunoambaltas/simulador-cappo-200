@@ -16,7 +16,10 @@ import { tempIn, tempOut } from './units';
 
 export const VERSION = '2.07 (sim)';
 
-export const V_RANGES: Record<VRange, { min: number; max: number; res: number; unit: 'mV' | 'V'; label: string }> = {
+export const V_RANGES: Record<
+  VRange,
+  { min: number; max: number; res: number; unit: 'mV' | 'V'; label: string }
+> = {
   mV210: { min: -21, max: 210, res: 0.001, unit: 'mV', label: '-21 a 210 mV' },
   mV2100: { min: -210, max: 2100, res: 0.01, unit: 'mV', label: '-210 a 2100 mV' },
   V20: { min: -2, max: 20, res: 0.0001, unit: 'V', label: '-2 a 20 V' },
@@ -26,7 +29,10 @@ export const OHM_RANGES = {
   4000: { min: 0, max: 4000, res: 0.01 },
 } as const;
 export const MA_RES = 0.0001;
-export const PRESS_MODULES = { 20: { min: -1, max: 20, res: 0.001 }, 2: { min: -1, max: 2, res: 0.0001 } } as const;
+export const PRESS_MODULES = {
+  20: { min: -1, max: 20, res: 0.001 },
+  2: { min: -1, max: 2, res: 0.0001 },
+} as const;
 
 export const rgb = (r: number, g: number, b: number): C565 => ({ r, g, b });
 export const c565css = (c: C565) =>
@@ -117,20 +123,92 @@ export interface MenuItem<T extends string = string> {
 
 export const IN_MENU: MenuItem<InFn>[][] = [
   [
-    { id: 'tc', pt: 'Termopar', en: 'Thermocouple', icon: 'TC', help: 'Mede termopar nos bornes 2(+) e 3(−) da ENTRADA. Escolha o tipo e a junta de referência (INTERNA ou EXTERNA).' },
-    { id: 'rtd', pt: 'Termorres.', en: 'RTD', icon: 'RTD', help: 'Mede RTD a 3 fios (1-2 / 3) ou 4 fios (1-2 / 3-4).' },
-    { id: 'ma', pt: 'Corrente', en: 'Current', icon: 'mA', help: 'Loop PASSIVO: o CAPPO alimenta com 24 V (Tx+ no 1, Tx− no 2), até 21 mA. Loop ATIVO: fonte externa, Tx− no 2 e borne 3 na Fonte−, até 51 mA.' },
-    { id: 'v', pt: 'Tensão', en: 'Voltage', icon: 'V', help: 'Mede tensão entre os bornes 2(+) e 3(−). Faixas 210 mV, 2100 mV e 20 V.' },
-    { id: 'ohm', pt: 'Resistência', en: 'Resistance', icon: 'Ω', help: 'Mede resistência a 3 ou 4 fios, faixas 500 Ω e 4000 Ω.' },
-    { id: 'escalaX', pt: 'Escala X', en: 'X Scale', icon: 'X', help: 'Lê mA ou V e converte para a unidade de engenharia configurada em Config > Escala X.' },
-    { id: 'probe', pt: 'Probe', en: 'Probe', icon: 'SP', help: 'Lê a Smart Probe do conector do topo, com os coeficientes do Probe 1–3.' },
-    { id: 'leak', pt: 'Leak Test', en: 'Leak Test', icon: 'LK', help: 'Teste de vazamento: registra a pressão inicial e final no tempo de Config > Tempo Leak Test.' },
-    { id: 'pressure', pt: 'Pressão', en: 'Pressure', icon: 'P', help: 'Lê o módulo de pressão em CP1 ou CP2. Botão ZERO aplica offset (Z).' },
+    {
+      id: 'tc',
+      pt: 'Termopar',
+      en: 'Thermocouple',
+      icon: 'TC',
+      help: 'Mede termopar nos bornes 2(+) e 3(−) da ENTRADA. Escolha o tipo e a junta de referência (INTERNA ou EXTERNA).',
+    },
+    {
+      id: 'rtd',
+      pt: 'Termorres.',
+      en: 'RTD',
+      icon: 'RTD',
+      help: 'Mede RTD a 3 fios (1-2 / 3) ou 4 fios (1-2 / 3-4).',
+    },
+    {
+      id: 'ma',
+      pt: 'Corrente',
+      en: 'Current',
+      icon: 'mA',
+      help: 'Loop PASSIVO: o CAPPO alimenta com 24 V (Tx+ no 1, Tx− no 2), até 21 mA. Loop ATIVO: fonte externa, Tx− no 2 e borne 3 na Fonte−, até 51 mA.',
+    },
+    {
+      id: 'v',
+      pt: 'Tensão',
+      en: 'Voltage',
+      icon: 'V',
+      help: 'Mede tensão entre os bornes 2(+) e 3(−). Faixas 210 mV, 2100 mV e 20 V.',
+    },
+    {
+      id: 'ohm',
+      pt: 'Resistência',
+      en: 'Resistance',
+      icon: 'Ω',
+      help: 'Mede resistência a 3 ou 4 fios, faixas 500 Ω e 4000 Ω.',
+    },
+    {
+      id: 'escalaX',
+      pt: 'Escala X',
+      en: 'X Scale',
+      icon: 'X',
+      help: 'Lê mA ou V e converte para a unidade de engenharia configurada em Config > Escala X.',
+    },
+    {
+      id: 'probe',
+      pt: 'Probe',
+      en: 'Probe',
+      icon: 'SP',
+      help: 'Lê a Smart Probe do conector do topo, com os coeficientes do Probe 1–3.',
+    },
+    {
+      id: 'leak',
+      pt: 'Leak Test',
+      en: 'Leak Test',
+      icon: 'LK',
+      help: 'Teste de vazamento: registra a pressão inicial e final no tempo de Config > Tempo Leak Test.',
+    },
+    {
+      id: 'pressure',
+      pt: 'Pressão',
+      en: 'Pressure',
+      icon: 'P',
+      help: 'Lê o módulo de pressão em CP1 ou CP2. Botão ZERO aplica offset (Z).',
+    },
   ],
   [
-    { id: 'probeAux', pt: 'Probe Aux', en: 'Probe Aux', icon: 'SP2', help: 'Smart Probe como entrada auxiliar.' },
-    { id: 'freq', pt: 'Frequência', en: 'Frequency', icon: 'Hz', help: 'Mede frequência entre os bornes 2(+) e 3(−), 1 Hz a 50 kHz.' },
-    { id: 'pulse', pt: 'Pulso', en: 'Pulse', icon: 'PL', help: 'Conta pulsos entre os bornes 2(+) e 3(−). Modo e tempo em Config > Pulso Entrada.' },
+    {
+      id: 'probeAux',
+      pt: 'Probe Aux',
+      en: 'Probe Aux',
+      icon: 'SP2',
+      help: 'Smart Probe como entrada auxiliar.',
+    },
+    {
+      id: 'freq',
+      pt: 'Frequência',
+      en: 'Frequency',
+      icon: 'Hz',
+      help: 'Mede frequência entre os bornes 2(+) e 3(−), 1 Hz a 50 kHz.',
+    },
+    {
+      id: 'pulse',
+      pt: 'Pulso',
+      en: 'Pulse',
+      icon: 'PL',
+      help: 'Conta pulsos entre os bornes 2(+) e 3(−). Modo e tempo em Config > Pulso Entrada.',
+    },
   ],
 ];
 
@@ -138,22 +216,100 @@ export type OutMenuId = OutFn | 'store' | 'recall';
 
 export const OUT_MENU: MenuItem<OutMenuId>[][] = [
   [
-    { id: 'store', pt: 'Store', en: 'Store', icon: 'ST', help: 'Grava a configuração e o valor da Saída em uma memória (M1 a M5).' },
-    { id: 'recall', pt: 'Recall', en: 'Recall', icon: 'RC', help: 'Recupera uma configuração de Saída gravada.' },
-    { id: 'tc', pt: 'Termopar', en: 'Thermocouple', icon: 'TC', help: 'Simula termopar nos bornes 2(+) e 3(−) da SAÍDA, gerando E(T) − E(Tjf).' },
-    { id: 'rtd', pt: 'Termorres.', en: 'RTD', icon: 'RTD', help: 'Simula RTD a 2 fios entre os bornes 3 e 1. A excitação do instrumento deve ENTRAR no 3.' },
-    { id: 'ma', pt: 'Corrente', en: 'Current', icon: 'mA', help: 'Gera 0–51 mA. PASSIVO: carga+ no 1, carga− no 2. ATIVO: Fonte+ na carga+, carga− no 2, borne 3 na Fonte−.' },
+    {
+      id: 'store',
+      pt: 'Store',
+      en: 'Store',
+      icon: 'ST',
+      help: 'Grava a configuração e o valor da Saída em uma memória (M1 a M5).',
+    },
+    {
+      id: 'recall',
+      pt: 'Recall',
+      en: 'Recall',
+      icon: 'RC',
+      help: 'Recupera uma configuração de Saída gravada.',
+    },
+    {
+      id: 'tc',
+      pt: 'Termopar',
+      en: 'Thermocouple',
+      icon: 'TC',
+      help: 'Simula termopar nos bornes 2(+) e 3(−) da SAÍDA, gerando E(T) − E(Tjf).',
+    },
+    {
+      id: 'rtd',
+      pt: 'Termorres.',
+      en: 'RTD',
+      icon: 'RTD',
+      help: 'Simula RTD a 2 fios entre os bornes 3 e 1. A excitação do instrumento deve ENTRAR no 3.',
+    },
+    {
+      id: 'ma',
+      pt: 'Corrente',
+      en: 'Current',
+      icon: 'mA',
+      help: 'Gera 0–51 mA. PASSIVO: carga+ no 1, carga− no 2. ATIVO: Fonte+ na carga+, carga− no 2, borne 3 na Fonte−.',
+    },
     { id: 'v', pt: 'Tensão', en: 'Voltage', icon: 'V', help: 'Gera tensão nos bornes 2(+) e 3(−).' },
-    { id: 'ohm', pt: 'Resistência', en: 'Resistance', icon: 'Ω', help: 'Simula resistência entre 3 e 1. Excitação: 150 µA–3 mA até 500 Ω; 100–400 µA até 4 kΩ.' },
-    { id: 'pressure', pt: 'Pressão', en: 'Pressure', icon: 'P', help: 'Usa a Saída como segunda entrada de pressão (CP1/CP2), com Δ e gráfico.' },
-    { id: 'freq', pt: 'Frequência', en: 'Frequency', icon: 'Hz', help: 'Gera onda quadrada 1 Hz–50 kHz nos bornes 2(+) e 3(−). Amplitude em Config.' },
+    {
+      id: 'ohm',
+      pt: 'Resistência',
+      en: 'Resistance',
+      icon: 'Ω',
+      help: 'Simula resistência entre 3 e 1. Excitação: 150 µA–3 mA até 500 Ω; 100–400 µA até 4 kΩ.',
+    },
+    {
+      id: 'pressure',
+      pt: 'Pressão',
+      en: 'Pressure',
+      icon: 'P',
+      help: 'Usa a Saída como segunda entrada de pressão (CP1/CP2), com Δ e gráfico.',
+    },
+    {
+      id: 'freq',
+      pt: 'Frequência',
+      en: 'Frequency',
+      icon: 'Hz',
+      help: 'Gera onda quadrada 1 Hz–50 kHz nos bornes 2(+) e 3(−). Amplitude em Config.',
+    },
   ],
   [
-    { id: 'pulse', pt: 'Pulso', en: 'Pulse', icon: 'PL', help: 'Gera um número de pulsos no tempo de Config > Pulso Saída.' },
-    { id: 'escalaX', pt: 'Escala X', en: 'X Scale', icon: 'X', help: 'Digite o valor em unidade de engenharia; o CAPPO gera o mA/V correspondente.' },
-    { id: 'probeAux', pt: 'Probe Aux', en: 'Probe Aux', icon: 'SP2', help: 'Smart Probe como segunda entrada, com Δ e gráfico.' },
-    { id: 'autoramp', pt: 'Autorampa', en: 'Autoramp', icon: 'AR', help: 'Rampa automática conforme Config > Autorampa. START/RESET na tela inicial.' },
-    { id: 'switch', pt: 'Switch Teste', en: 'Switch Test', icon: 'SW', help: 'Ligue o contato do pressostato nos bornes 2 e 3 da SAÍDA. Mostra OPEN/CLOSED e memoriza a Entrada em cada transição.' },
+    {
+      id: 'pulse',
+      pt: 'Pulso',
+      en: 'Pulse',
+      icon: 'PL',
+      help: 'Gera um número de pulsos no tempo de Config > Pulso Saída.',
+    },
+    {
+      id: 'escalaX',
+      pt: 'Escala X',
+      en: 'X Scale',
+      icon: 'X',
+      help: 'Digite o valor em unidade de engenharia; o CAPPO gera o mA/V correspondente.',
+    },
+    {
+      id: 'probeAux',
+      pt: 'Probe Aux',
+      en: 'Probe Aux',
+      icon: 'SP2',
+      help: 'Smart Probe como segunda entrada, com Δ e gráfico.',
+    },
+    {
+      id: 'autoramp',
+      pt: 'Autorampa',
+      en: 'Autoramp',
+      icon: 'AR',
+      help: 'Rampa automática conforme Config > Autorampa. START/RESET na tela inicial.',
+    },
+    {
+      id: 'switch',
+      pt: 'Switch Teste',
+      en: 'Switch Test',
+      icon: 'SW',
+      help: 'Ligue o contato do pressostato nos bornes 2 e 3 da SAÍDA. Mostra OPEN/CLOSED e memoriza a Entrada em cada transição.',
+    },
   ],
 ];
 
@@ -177,24 +333,102 @@ export type CfgId =
 
 export const CFG_MENU: MenuItem<CfgId>[][] = [
   [
-    { id: 'colors', pt: 'Cores', en: 'Colors', icon: 'RGB', help: 'Cores do cabeçalho, Ch1 e Ch2 (padrão RGB 565).' },
+    {
+      id: 'colors',
+      pt: 'Cores',
+      en: 'Colors',
+      icon: 'RGB',
+      help: 'Cores do cabeçalho, Ch1 e Ch2 (padrão RGB 565).',
+    },
     { id: 'header', pt: 'Cabeçalho', en: 'Header', icon: 'H', help: 'Texto e tamanho do cabeçalho.' },
-    { id: 'probe1', pt: 'Probe 1', en: 'Probe 1', icon: 'P1', help: 'Tipo, TAG e coeficientes do certificado.' },
-    { id: 'probe2', pt: 'Probe 2', en: 'Probe 2', icon: 'P2', help: 'Tipo, TAG e coeficientes do certificado.' },
-    { id: 'probe3', pt: 'Probe 3', en: 'Probe 3', icon: 'P3', help: 'Tipo, TAG e coeficientes do certificado.' },
+    {
+      id: 'probe1',
+      pt: 'Probe 1',
+      en: 'Probe 1',
+      icon: 'P1',
+      help: 'Tipo, TAG e coeficientes do certificado.',
+    },
+    {
+      id: 'probe2',
+      pt: 'Probe 2',
+      en: 'Probe 2',
+      icon: 'P2',
+      help: 'Tipo, TAG e coeficientes do certificado.',
+    },
+    {
+      id: 'probe3',
+      pt: 'Probe 3',
+      en: 'Probe 3',
+      icon: 'P3',
+      help: 'Tipo, TAG e coeficientes do certificado.',
+    },
     { id: 'ramp', pt: 'Autorampa', en: 'Autoramp', icon: 'AR', help: 'Parâmetros da autorampa.' },
-    { id: 'escalaX', pt: 'Escala X', en: 'X Scale', icon: 'X', help: 'Faixa do sinal, faixa de display, unidade e função.' },
+    {
+      id: 'escalaX',
+      pt: 'Escala X',
+      en: 'X Scale',
+      icon: 'X',
+      help: 'Faixa do sinal, faixa de display, unidade e função.',
+    },
     { id: 'unit', pt: 'Unidade', en: 'Unit', icon: 'U', help: '°C/°F e unidade de pressão.' },
-    { id: 'rj', pt: 'Junta Refer.', en: 'Ref. Junct.', icon: 'RJ', help: 'Valores da junta de referência externa e leitura das internas.' },
+    {
+      id: 'rj',
+      pt: 'Junta Refer.',
+      en: 'Ref. Junct.',
+      icon: 'RJ',
+      help: 'Valores da junta de referência externa e leitura das internas.',
+    },
   ],
   [
-    { id: 'leakTime', pt: 'Tempo Leak', en: 'Leak Time', icon: 'LT', help: 'Tempo do Leak Test (1 a 1800 s).' },
-    { id: 'batSave', pt: 'Economiza Bat.', en: 'Battery Save', icon: 'BAT', help: 'Tempo para reduzir o brilho e para desligar (0 = nunca).' },
-    { id: 'lang', pt: 'Language', en: 'Language', icon: 'LG', help: 'Idioma das telas: Português ou English.' },
-    { id: 'protection', pt: 'Proteção', en: 'Protection', icon: 'PW', help: 'Senha que bloqueia e libera ícones.' },
-    { id: 'freqOut', pt: 'Freq. Saída', en: 'Freq. Out', icon: 'FQ', help: 'Amplitude da frequência gerada (3 a 20 V).' },
-    { id: 'pulseIn', pt: 'Pulso Entr.', en: 'Pulse In', icon: 'PI', help: 'Modo e tempo da contagem de pulsos.' },
-    { id: 'pulseOut', pt: 'Pulso Saída', en: 'Pulse Out', icon: 'PO', help: 'Modo, tempo e amplitude dos pulsos gerados.' },
+    {
+      id: 'leakTime',
+      pt: 'Tempo Leak',
+      en: 'Leak Time',
+      icon: 'LT',
+      help: 'Tempo do Leak Test (1 a 1800 s).',
+    },
+    {
+      id: 'batSave',
+      pt: 'Economiza Bat.',
+      en: 'Battery Save',
+      icon: 'BAT',
+      help: 'Tempo para reduzir o brilho e para desligar (0 = nunca).',
+    },
+    {
+      id: 'lang',
+      pt: 'Language',
+      en: 'Language',
+      icon: 'LG',
+      help: 'Idioma das telas: Português ou English.',
+    },
+    {
+      id: 'protection',
+      pt: 'Proteção',
+      en: 'Protection',
+      icon: 'PW',
+      help: 'Senha que bloqueia e libera ícones.',
+    },
+    {
+      id: 'freqOut',
+      pt: 'Freq. Saída',
+      en: 'Freq. Out',
+      icon: 'FQ',
+      help: 'Amplitude da frequência gerada (3 a 20 V).',
+    },
+    {
+      id: 'pulseIn',
+      pt: 'Pulso Entr.',
+      en: 'Pulse In',
+      icon: 'PI',
+      help: 'Modo e tempo da contagem de pulsos.',
+    },
+    {
+      id: 'pulseOut',
+      pt: 'Pulso Saída',
+      en: 'Pulse Out',
+      icon: 'PO',
+      help: 'Modo, tempo e amplitude dos pulsos gerados.',
+    },
   ],
 ];
 
@@ -246,7 +480,12 @@ export function outputSpec(out: ChannelOut, cfg: CappoConfig): ValueSpec | null 
       return { min: 1, max: 99999, res: 1, unit: 'pulsos' };
     case 'escalaX': {
       const e = cfg.escalaX;
-      return { min: Math.min(e.dispLo, e.dispHi), max: Math.max(e.dispLo, e.dispHi), res: 0.01, unit: e.unit };
+      return {
+        min: Math.min(e.dispLo, e.dispHi),
+        max: Math.max(e.dispLo, e.dispHi),
+        res: 0.01,
+        unit: e.unit,
+      };
     }
     default:
       return null;

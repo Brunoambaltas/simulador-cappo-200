@@ -17,7 +17,10 @@ export function tickBench(bench: Bench, ev: Evaluation, dt: number): Bench {
       const temp = d.props.temp + (d.props.setpoint - d.props.temp) * k;
       if (Math.abs(temp - d.props.temp) < 1e-9) return d;
       changed = true;
-      return { ...d, props: { ...d.props, temp: Math.abs(temp - d.props.setpoint) < 1e-6 ? d.props.setpoint : temp } };
+      return {
+        ...d,
+        props: { ...d.props, temp: Math.abs(temp - d.props.setpoint) < 1e-6 ? d.props.setpoint : temp },
+      };
     }
     if (d.type === 'pump') {
       let { pressure, target } = d.props;
@@ -79,7 +82,7 @@ export function tickCappo(s: CappoState, bench: Bench, ev: Evaluation, dt: numbe
         }
         break;
       case 'PATAMAR_SUP':
-        if (r.timer >= c.holdHigh) (r.timer = 0), (r.phase = 'DESCIDA');
+        if (r.timer >= c.holdHigh) ((r.timer = 0), (r.phase = 'DESCIDA'));
         break;
       case 'DESCIDA':
         if (r.timer >= c.tDown) {
@@ -91,7 +94,7 @@ export function tickCappo(s: CappoState, bench: Bench, ev: Evaluation, dt: numbe
       case 'PATAMAR_INF':
         if (r.timer >= c.holdLow) {
           r.timer = 0;
-          if (r.cycle < c.cycles) (r.cycle += 1), (r.phase = 'SUBIDA');
+          if (r.cycle < c.cycles) ((r.cycle += 1), (r.phase = 'SUBIDA'));
           else r.phase = 'FINALIZADA';
         }
         break;
@@ -112,7 +115,10 @@ export function tickCappo(s: CappoState, bench: Bench, ev: Evaluation, dt: numbe
   if (s.output.fn === 'switch' && ev.out.switchClosed !== undefined) {
     const now = ev.out.switchClosed ? 'CLOSED' : 'OPEN';
     if (rt.sw.state !== '—' && now !== rt.sw.state) {
-      rt.sw = now === 'CLOSED' ? { ...rt.sw, state: now, closeAt: ev.ch1.value } : { ...rt.sw, state: now, openAt: ev.ch1.value };
+      rt.sw =
+        now === 'CLOSED'
+          ? { ...rt.sw, state: now, closeAt: ev.ch1.value }
+          : { ...rt.sw, state: now, openAt: ev.ch1.value };
     } else if (rt.sw.state === '—') rt.sw = { ...rt.sw, state: now };
   }
 
@@ -134,7 +140,8 @@ export function tickCappo(s: CappoState, bench: Bench, ev: Evaluation, dt: numbe
 
   // Economia de bateria (desabilitada durante rampa e leak test)
   const busy =
-    (s.output.fn === 'autoramp' && (['SUBIDA', 'PATAMAR_SUP', 'DESCIDA', 'PATAMAR_INF'] as string[]).includes(rt.ramp.phase)) ||
+    (s.output.fn === 'autoramp' &&
+      (['SUBIDA', 'PATAMAR_SUP', 'DESCIDA', 'PATAMAR_INF'] as string[]).includes(rt.ramp.phase)) ||
     rt.leak.state === 'running';
   rt.idle = busy ? 0 : rt.idle + dt;
   const { dim, off } = s.config.batSave;
@@ -146,7 +153,10 @@ export function tickCappo(s: CappoState, bench: Bench, ev: Evaluation, dt: numbe
 
 /** Rampa: iniciar / reiniciar. */
 export function rampStart(s: CappoState): CappoState {
-  return { ...s, rt: { ...s.rt, idle: 0, ramp: { phase: 'SUBIDA', value: s.config.ramp.start, cycle: 1, timer: 0 } } };
+  return {
+    ...s,
+    rt: { ...s.rt, idle: 0, ramp: { phase: 'SUBIDA', value: s.config.ramp.start, cycle: 1, timer: 0 } },
+  };
 }
 export function rampReset(s: CappoState): CappoState {
   return { ...s, rt: { ...s.rt, ramp: { phase: 'PARADA', value: s.config.ramp.start, cycle: 0, timer: 0 } } };

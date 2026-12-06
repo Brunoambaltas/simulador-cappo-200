@@ -41,18 +41,26 @@ describe('cenários guiados — "Ligações + configurar CAPPO"', () => {
 
   it('cenário 1: TC K a 200 °C com Rj INT lê 200 °C; com Rj EXT = 0 °C lê ~ 200 − ambiente', () => {
     const { bench, cappo } = SCENARIOS[0].build('full', defaultCappo());
-    const b2 = { ...bench, devices: bench.devices.map((d) => (d.type === 'oven' ? { ...d, props: { ...d.props, temp: 200 } } : d)) };
+    const b2 = {
+      ...bench,
+      devices: bench.devices.map((d) => (d.type === 'oven' ? { ...d, props: { ...d.props, temp: 200 } } : d)),
+    };
     expect(evaluate(b2, cappo).ch1.value).toBeCloseTo(200, 6);
     const ext = { ...cappo, input: { ...cappo.input, rj: 'EXT' as const } };
     const v = evaluate(b2, ext).ch1.value;
     expect(v).toBeLessThan(180);
     expect(v).toBeGreaterThan(175);
-    expect(diagnose(b2, ext, evaluate(b2, ext)).some((d) => d.titulo === 'Rj Externa com termopar real')).toBe(true);
+    expect(
+      diagnose(b2, ext, evaluate(b2, ext)).some((d) => d.titulo === 'Rj Externa com termopar real'),
+    ).toBe(true);
   });
 
   it('cenário 2: Pt100 a 100 °C lê 100,00 °C', () => {
     const { bench, cappo } = SCENARIOS[1].build('full', defaultCappo());
-    const b2 = { ...bench, devices: bench.devices.map((d) => (d.type === 'oven' ? { ...d, props: { ...d.props, temp: 100 } } : d)) };
+    const b2 = {
+      ...bench,
+      devices: bench.devices.map((d) => (d.type === 'oven' ? { ...d, props: { ...d.props, temp: 100 } } : d)),
+    };
     expect(evaluate(b2, cappo).ch1.value).toBeCloseTo(100, 6);
   });
 
@@ -91,7 +99,13 @@ describe('cenários guiados — "Ligações + configurar CAPPO"', () => {
   it('cenário 9: leak test registra queda', () => {
     const r = SCENARIOS[8].build('full', defaultCappo());
     const ev0 = evaluate(r.bench, r.cappo);
-    const c = { ...r.cappo, rt: { ...r.cappo.rt, leak: { state: 'running' as const, remaining: 5, pStart: ev0.ch1.base, pEnd: ev0.ch1.base } } };
+    const c = {
+      ...r.cappo,
+      rt: {
+        ...r.cappo.rt,
+        leak: { state: 'running' as const, remaining: 5, pStart: ev0.ch1.base, pEnd: ev0.ch1.base },
+      },
+    };
     const st = run(r.bench, c, 6);
     expect(st.cappo.rt.leak.state).toBe('done');
     expect(st.cappo.rt.leak.pStart - st.cappo.rt.leak.pEnd).toBeGreaterThan(0.1);
@@ -122,14 +136,20 @@ describe('alertas de ligação', () => {
   };
   it('negativo vermelho no borne 4 → "Negativo do termopar no borne errado", corretos = borne 3', () => {
     const { bench, cappo } = base();
-    bench.wires.push({ id: 'w1', a: 'tc1:+', b: C('in2'), kind: 'cabo' }, { id: 'w2', a: 'tc1:-', b: C('in4'), kind: 'cabo' });
+    bench.wires.push(
+      { id: 'w1', a: 'tc1:+', b: C('in2'), kind: 'cabo' },
+      { id: 'w2', a: 'tc1:-', b: C('in4'), kind: 'cabo' },
+    );
     const d = alertFor(diagnose(bench, cappo, evaluate(bench, cappo)), ['tc1:-', C('in4')]);
     expect(d?.titulo).toBe('Negativo do termopar no borne errado');
     expect(d?.bornesCorretos).toEqual([C('in3')]);
   });
   it('termopar invertido', () => {
     const { bench, cappo } = base();
-    bench.wires.push({ id: 'w1', a: 'tc1:+', b: C('in3'), kind: 'cabo' }, { id: 'w2', a: 'tc1:-', b: C('in2'), kind: 'cabo' });
+    bench.wires.push(
+      { id: 'w1', a: 'tc1:+', b: C('in3'), kind: 'cabo' },
+      { id: 'w2', a: 'tc1:-', b: C('in2'), kind: 'cabo' },
+    );
     const d = diagnose(bench, cappo, evaluate(bench, cappo));
     expect(d[0].titulo).toBe('Termopar invertido');
     expect(d[0].explicacao).toMatch(/vermelho é o negativo/);
@@ -138,9 +158,14 @@ describe('alertas de ligação', () => {
     const { bench, cappo } = base();
     bench.wires.push({ id: 'w1', a: 'tc1:+', b: C('out2'), kind: 'cabo' });
     expect(diagnose(bench, cappo, evaluate(bench, cappo))[0].titulo).toBe('Termopar ligado na SAÍDA');
-    bench.wires = [{ id: 'w1', a: 'tc1:+', b: C('in2'), kind: 'cabo' }, { id: 'w2', a: 'tc1:-', b: C('in3'), kind: 'cabo' }];
+    bench.wires = [
+      { id: 'w1', a: 'tc1:+', b: C('in2'), kind: 'cabo' },
+      { id: 'w2', a: 'tc1:-', b: C('in3'), kind: 'cabo' },
+    ];
     const c2 = { ...cappo, input: { ...cappo.input, tcType: 'J' as const } };
-    expect(diagnose(bench, c2, evaluate(bench, c2))[0].titulo).toBe('Tipo do termopar diferente do configurado');
+    expect(diagnose(bench, c2, evaluate(bench, c2))[0].titulo).toBe(
+      'Tipo do termopar diferente do configurado',
+    );
   });
   it('loop invertido e fonte em curto', () => {
     const c = defaultCappo();
@@ -179,7 +204,9 @@ describe('alertas de ligação', () => {
   });
   it('sobrepressão no módulo de 2 bar mostra OVER', () => {
     const r = SCENARIOS[8].build('full', defaultCappo());
-    r.bench.devices = r.bench.devices.map((d) => (d.type === 'cpModule' ? { ...d, props: { fs: 2 as const } } : d));
+    r.bench.devices = r.bench.devices.map((d) =>
+      d.type === 'cpModule' ? { ...d, props: { fs: 2 as const } } : d,
+    );
     const ev = evaluate(r.bench, r.cappo);
     expect(ev.ch1.status).toBe('over');
     expect(ev.ch1.note).toBe('OVER');

@@ -7,7 +7,12 @@ export function TopBar() {
   const setDrawer = useApp((s) => s.setDrawer);
   return (
     <header className="topbar">
-      <button className="tb-btn burger" aria-label="Abrir painel" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>
+      <button
+        className="tb-btn burger"
+        aria-label="Abrir painel"
+        aria-expanded={drawer}
+        onClick={() => setDrawer(!drawer)}
+      >
         ☰
       </button>
       <h1>
@@ -21,7 +26,8 @@ export function TopBar() {
         className="tb-btn txt-hide"
         aria-label="Recomeçar"
         onClick={() => {
-          if (confirm('Recomeçar do zero? A bancada e as configurações do CAPPO voltam ao padrão.')) resetAll();
+          if (confirm('Recomeçar do zero? A bancada e as configurações do CAPPO voltam ao padrão.'))
+            resetAll();
         }}
       >
         ↺<span> Recomeçar</span>
