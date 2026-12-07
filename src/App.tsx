@@ -10,6 +10,7 @@ export function App() {
   const tick = useApp((s) => s.tick);
   const drawer = useApp((s) => s.drawer);
   const setDrawer = useApp((s) => s.setDrawer);
+  const sideHidden = useApp((s) => s.sideHidden);
   useEffect(() => {
     let last = performance.now();
     const t = setInterval(() => {
@@ -23,7 +24,7 @@ export function App() {
   return (
     <div className="app">
       <TopBar />
-      <div className="main">
+      <div className={'main' + (sideHidden ? ' side-hidden' : '')}>
         <SidePanel />
         <div
           style={{ position: 'relative', minHeight: 0, display: 'grid' }}

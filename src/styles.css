@@ -101,8 +101,27 @@ select:focus-visible,
   background: #ffffff2a;
 }
 .burger {
-  display: none;
   font-size: 22px;
+}
+.side-hide {
+  flex: none;
+  width: 44px;
+  border: 0;
+  border-left: 1px solid #dde;
+  background: none;
+  color: #555;
+  font-size: 20px;
+}
+.side-hide:hover {
+  background: #eef2ef;
+}
+@media (min-width: 821px) {
+  .main.side-hidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .main.side-hidden .side {
+    display: none;
+  }
 }
 .main {
   position: relative;
@@ -1155,7 +1174,7 @@ select:focus-visible,
   z-index: 5;
 }
 /* ajuda */
-.help {
+.scr .help {
   position: absolute;
   inset: 0;
   background: #fff;
@@ -1163,7 +1182,7 @@ select:focus-visible,
   display: flex;
   flex-direction: column;
 }
-.help .hh {
+.scr .help .hh {
   height: 46px;
   flex: none;
   background: #202124;
@@ -1172,13 +1191,13 @@ select:focus-visible,
   padding: 0 8px;
   gap: 8px;
 }
-.help .hh .ht {
+.scr .help .hh .ht {
   flex: 1;
   color: #3cc84a;
   font-family: 'Arial Black', Impact, sans-serif;
   font-size: 22px;
 }
-.help .home {
+.scr .help .home {
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -1188,11 +1207,11 @@ select:focus-visible,
   font-size: 20px;
   padding: 0;
 }
-.help h3 {
+.scr .help h3 {
   margin: 8px 10px 0;
   font-size: 15px;
 }
-.help p {
+.scr .help p {
   margin: 6px 10px;
   font-size: 14px;
   line-height: 1.4;
@@ -1454,9 +1473,6 @@ select:focus-visible,
   }
   .side.open {
     transform: none;
-  }
-  .burger {
-    display: inline-block;
   }
   .topbar h1 small {
     display: none;

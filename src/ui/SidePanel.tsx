@@ -1,7 +1,7 @@
 import { SPECS, type DeviceSpec } from '../engine/catalog';
 import { SCENARIOS } from '../engine/scenarios';
 import type { DeviceType } from '../engine/types';
-import { useApp } from '../store/store';
+import { isNarrow, useApp } from '../store/store';
 import { useState } from 'react';
 
 const CATS: DeviceSpec['category'][] = [
@@ -133,6 +133,8 @@ export function SidePanel() {
   const panel = useApp((s) => s.panel);
   const setPanel = useApp((s) => s.setPanel);
   const drawer = useApp((s) => s.drawer);
+  const setDrawer = useApp((s) => s.setDrawer);
+  const setSideHidden = useApp((s) => s.setSideHidden);
   return (
     <aside className={'side' + (drawer ? ' open' : '')} aria-label="Painel lateral">
       <div className="tabs" role="tablist">
@@ -147,6 +149,14 @@ export function SidePanel() {
             {label}
           </button>
         ))}
+        <button
+          className="side-hide"
+          aria-label="Ocultar painel"
+          title="Ocultar painel"
+          onClick={() => (isNarrow() ? setDrawer(false) : setSideHidden(true))}
+        >
+          «
+        </button>
       </div>
       <div className="side-body">
         {panel === 'equip' && <Equip />}

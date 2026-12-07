@@ -79,6 +79,9 @@ export interface AppState {
   focus: { kind: 'fit' | 'screen'; n: number };
   panel: 'equip' | 'scen' | 'help';
   drawer: boolean;
+  /** painel lateral oculto (telas largas) */
+  sideHidden: boolean;
+  setSideHidden: (v: boolean) => void;
   assistant: boolean;
   activeScenario: string | null;
   message: { text: string; sub?: string; until: number } | null;
@@ -192,6 +195,7 @@ export const useApp = create<AppState>((set, get) => {
     focus: { kind: 'fit', n: 0 },
     panel: 'equip',
     drawer: false,
+    sideHidden: false,
     assistant: typeof window === 'undefined' || window.innerWidth > 820,
     activeScenario: null,
     message: null,
@@ -324,8 +328,9 @@ export const useApp = create<AppState>((set, get) => {
     },
     setView: (view) => set({ view }),
     requestFocus: (kind) => set({ focus: { kind, n: get().focus.n + 1 } }),
-    setPanel: (panel) => set({ panel, drawer: true }),
+    setPanel: (panel) => set({ panel, drawer: true, sideHidden: false }),
     setDrawer: (drawer) => set({ drawer }),
+    setSideHidden: (sideHidden) => set({ sideHidden }),
     setAssistant: (assistant) => set({ assistant }),
     tick: (dt) => {
       const st = get();
@@ -414,3 +419,7 @@ export const useApp = create<AppState>((set, get) => {
     flashMessage: (text, sub) => set({ message: { text, sub, until: Date.now() + 1400 } }),
   };
 });
+
+/** Tela estreita (celular): o painel lateral vira gaveta. */
+export const isNarrow = () =>
+  typeof window !== 'undefined' && window.matchMedia('(max-width: 820px)').matches;
