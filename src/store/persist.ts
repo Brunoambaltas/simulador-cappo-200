@@ -18,7 +18,17 @@ export function load(): Saved | null {
     // Somente Pt100 IEC é oferecido: converte curvas/elementos antigos salvos
     if (s.input?.rtdCurve) s.input.rtdCurve = 'Pt100 IEC';
     if (s.output?.rtdCurve) s.output.rtdCurve = 'Pt100 IEC';
-    for (const d of s.bench.devices) if (d.type === 'rtd') d.props.element = 'Pt100';
+    for (const d of s.bench.devices) {
+      if (d.type === 'rtd') d.props.element = 'Pt100';
+      if (d.type === 'smartProbe' && typeof d.props.tag !== 'string') d.props.tag = 'SP-001';
+    }
+    // Probe 1/2/3: tipos do manual (Pt100 IEC, TC R, TC S) e junta de referência
+    if (Array.isArray(s.config.probes))
+      for (const p of s.config.probes) {
+        if (!['Pt100', 'TC R', 'TC S'].includes(p.type)) p.type = 'Pt100';
+        if (p.rj !== 'INT' && p.rj !== 'EXT') p.rj = 'INT';
+        p.tag = String(p.tag ?? '').slice(0, 8);
+      }
     return s;
   } catch {
     return null;

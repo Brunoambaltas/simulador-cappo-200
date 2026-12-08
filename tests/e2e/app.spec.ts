@@ -86,11 +86,13 @@ test('cenário 3 completo: ≈ 12,02 mA e Assistente sem erros', async ({ page }
   await expect(page.getByTestId('assistente').locator('[data-nivel="erro"]')).toHaveCount(0);
 });
 
-test('os 12 cenários montam sem erro no Assistente', async ({ page }) => {
+test('os 21 cenários montam sem erro no Assistente', async ({ page }) => {
+  test.setTimeout(120_000);
   const errs = watchErrors(page);
   await fresh(page);
   await page.getByRole('tab', { name: 'Cenários' }).click();
-  for (let i = 0; i < 12; i++) {
+  await expect(page.locator('.scen')).toHaveCount(21);
+  for (let i = 0; i < 21; i++) {
     await page.locator('.scen').nth(i).getByRole('button', { name: 'Ligações + configurar CAPPO' }).click();
     await page.waitForTimeout(300);
     await expect(page.getByTestId('assistente').locator('[data-nivel="erro"]')).toHaveCount(0);
@@ -199,5 +201,59 @@ test('layout de celular 390×780: gaveta, cenário e tela do CAPPO @mobile', asy
   await expect(screen(page)).toBeInViewport();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow).toBe(false);
+  expect(errs).toEqual([]);
+});
+
+test('Meu kit: marcar equipamentos lista os testes possíveis e carrega o cenário', async ({ page }) => {
+  const errs = watchErrors(page);
+  await fresh(page);
+  await page.getByRole('tab', { name: 'Meu kit' }).click();
+  for (const n of ['Bomba manual de pressão', 'Módulo de pressão CP', 'Manômetro (sob teste)'])
+    await page.locator('.kit-item', { hasText: n }).first().locator('input').check();
+  const card = page.locator('.kit-scen', { hasText: 'Calibrar manômetro' });
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: 'Treinar no simulador' }).click();
+  await expect(page.getByTestId('assistente').locator('[data-nivel="erro"]')).toHaveCount(0);
+  await expect(page.locator('[data-wire]')).toHaveCount(3);
+  // persiste a seleção
+  await page.reload();
+  await page.getByRole('tab', { name: 'Meu kit' }).click();
+  await expect(
+    page.locator('.kit-item', { hasText: 'Manômetro (sob teste)' }).locator('input'),
+  ).toBeChecked();
+  expect(errs).toEqual([]);
+});
+
+test('Config › Probe no estilo do manual: TIPO TC S + RJ, salvar e ler o termopar padrão', async ({
+  page,
+}) => {
+  const errs = watchErrors(page);
+  await fresh(page);
+  await page.getByRole('tab', { name: 'Cenários' }).click();
+  await page
+    .locator('.scen', { hasText: 'Termopar padrão tipo S' })
+    .getByRole('button', { name: 'Ligações + configurar CAPPO' })
+    .click();
+  await expect(page.getByTestId('assistente').locator('[data-nivel="erro"]')).toHaveCount(0);
+  await expect(page.getByTestId('ch1').getByTestId('value')).toContainText(/^\s*600\.0/);
+  // muda PROBE 3 para TC S pelo menu e salva
+  await page.getByRole('button', { name: 'Centralizar a tela do CAPPO' }).click();
+  await screen(page).locator('.s-foot').getByRole('button', { name: 'CONFIG' }).click();
+  await screen(page).locator('[data-icon="cfg:probe"]').click();
+  await screen(page).getByRole('button', { name: 'PROBE 3' }).click();
+  await screen(page).getByRole('button', { name: 'TIPO' }).click();
+  await screen(page).getByRole('button', { name: 'TC S' }).click();
+  await screen(page).getByRole('button', { name: 'INTERNA' }).click();
+  await expect(screen(page).locator('.probe-sum')).toContainText('TC S Rj Interna');
+  await screen(page).locator('.probe-grid').getByRole('button', { name: 'Sair' }).click();
+  await expect(screen(page)).toContainText('DESEJA SALVAR AS ALTERAÇÕES?');
+  await screen(page).getByRole('button', { name: 'SIM' }).click();
+  // Entrada › Probe › PROBE 3: tipo certo, mas coeficientes ≠ certificado → aviso
+  await backHome(page);
+  await screen(page).locator('.s-foot').getByRole('button', { name: 'ENTRADA' }).click();
+  await screen(page).locator('[data-icon="in:probe"]').click();
+  await screen(page).getByRole('button', { name: 'PROBE 3' }).click();
+  await expect(screen(page)).toHaveAttribute('data-screen', 'home');
+  await expect(page.getByTestId('assistente')).toContainText('Coeficientes do PROBE 3');
   expect(errs).toEqual([]);
 });

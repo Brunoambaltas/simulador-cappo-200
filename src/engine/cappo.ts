@@ -61,9 +61,9 @@ export function defaultConfig(): CappoConfig {
     header: { text: 'CAPPO 200', size: 3 },
     colors: DEFAULT_COLORS(),
     probes: [
-      { type: 'Pt100', tag: 'SP-001', A: 3.9083e-3, B: -5.775e-7, C: -4.183e-12, R0: 100.012 },
-      { type: 'Pt100', tag: 'SP-002', A: 3.9083e-3, B: -5.775e-7, C: -4.183e-12, R0: 100.0 },
-      { type: 'TC S', tag: 'SP-003', A: 0, B: 0, C: 0, R0: 0 },
+      { type: 'Pt100', rj: 'INT', tag: 'PT-01', A: 3.9083e-3, B: -5.775e-7, C: -4.183e-12, R0: 100 },
+      { type: 'TC S', rj: 'INT', tag: 'TCS-01', A: 0, B: 0, C: 0, R0: 0 },
+      { type: 'TC R', rj: 'INT', tag: 'TCR-01', A: 0, B: 0, C: 0, R0: 0 },
     ],
     ramp: { type: 'ma', start: 4, end: 20, step: 4, tUp: 2, tDown: 2, holdHigh: 3, holdLow: 3, cycles: 1 },
     escalaX: { type: 'mA', rangeLo: 4, rangeHi: 20, dispLo: 0, dispHi: 100, unit: '%', fn: 'LINEAR' },

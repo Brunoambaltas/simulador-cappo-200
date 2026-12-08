@@ -9,7 +9,8 @@ import {
   voltageBetween,
 } from './circuit';
 import { buildNets, type Nets } from './network';
-import { cvdResistance, cvdTemperature, RTD_RANGES, rtdResistance, rtdTemperature } from './rtd';
+import { probePtResistance, probePtTemp, probeTcEmf, probeTcTemp } from './probe';
+import { RTD_RANGES, rtdResistance, rtdTemperature } from './rtd';
 import { TC_RANGES, tcEmf, tcTemp } from './thermocouple';
 import type { Bench, CappoState, CpSlot, Device, DeviceOf, TerminalRef } from './types';
 import { BAR_TO, barTo, tempOut } from './units';
@@ -56,6 +57,12 @@ export interface Evaluation {
   indicator: Record<string, { pv: number | null; open: boolean }>;
   cp: Record<string, { bar: number; over: boolean; slot: CpSlot | null }>;
   pressureAt: (ref: TerminalRef) => number;
+  /** manômetros sob teste: pressão real (bar) e indicação (bar) */
+  gauge: Record<string, { bar: number; reading: number; over: boolean }>;
+  /** multímetros sob teste: valor real e indicação (V ou mA); null = aberto */
+  dmm: Record<string, { real: number | null; reading: number | null; unit: 'V' | 'mA'; loop?: LoopResult }>;
+  /** conversores I/P: corrente recebida e pressão gerada (bar) */
+  ipConv: Record<string, { mA: number; bar: number; loop: LoopResult }>;
   sensorTemp: (id: string) => number;
   /** frequência que chega à entrada (para contagem de pulsos) */
   inputHz: number;
@@ -146,6 +153,43 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
           R: 1000,
           freq: (d.props.flow * 1000 * d.props.kFactor) / 3600,
           amp: 12,
+        });
+        break;
+      case 'refProbe': {
+        const T = sensorTemp(id);
+        const { kind, coefs } = d.props;
+        if (kind === 'Pt100') {
+          const R = probePtResistance(coefs, T);
+          els.push({ id: `${id}/r`, owner: id, kind: 'res', a: `${id}:A1`, b: `${id}:B1`, emf: 0, R });
+        } else {
+          const e = probeTcEmf(kind, coefs, T) - probeTcEmf(kind, coefs, amb);
+          els.push({
+            id: `${id}/tc`,
+            owner: id,
+            kind: 'tc',
+            a: `${id}:-`,
+            b: `${id}:+`,
+            emf: e / 1000,
+            R: 8,
+          });
+        }
+        break;
+      }
+      case 'dmm':
+        if (d.props.mode === 'mA')
+          els.push({ id: `${id}/m`, owner: id, kind: 'meter', a: `${id}:ma`, b: `${id}:com`, emf: 0, R: 10 });
+        break;
+      case 'ipConv':
+        els.push({
+          id: `${id}/load`,
+          owner: id,
+          kind: 'load',
+          a: `${id}:+`,
+          b: `${id}:-`,
+          emf: 0,
+          R: 250,
+          compliance: 3,
+          forwardOnly: true,
         });
         break;
       case 'pswitch':
@@ -369,6 +413,55 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
     indicator[d.id] = { pv: r.pv, open: r.pv === null };
   }
 
+  /* ── conversores I/P (geram pressão a partir da corrente) ── */
+  const ipConv: Evaluation['ipConv'] = {};
+  for (const d of byType(bench, 'ipConv')) {
+    const loop = loopCurrent(
+      els,
+      N,
+      els.find((e) => e.id === `${d.id}/load`)!,
+    );
+    const mA = Math.max(0, loop.mA);
+    const f = (mA - 4) / 16;
+    const bar =
+      mA < 3.8 ? 0 : Math.max(0, Math.min(1.2, 0.2 + 0.8 * f + d.props.zeroErr + d.props.spanErr * f));
+    ipConv[d.id] = { mA, bar, loop };
+    const net = nets.pneu(`${d.id}:p`);
+    pumpByNet.set(net, Math.max(pumpByNet.get(net) ?? 0, bar));
+  }
+
+  /* ── manômetros sob teste ── */
+  const gauge: Evaluation['gauge'] = {};
+  for (const d of byType(bench, 'gauge')) {
+    const bar = pressureAt(`${d.id}:p`);
+    const { fs, zeroErr, spanErr } = d.props;
+    const reading = Math.max(0, Math.min(fs * 1.08, bar + zeroErr + spanErr * (bar / fs)));
+    gauge[d.id] = { bar, reading, over: bar > fs * 1.05 };
+  }
+
+  /* ── multímetros sob teste ── */
+  const dmm: Evaluation['dmm'] = {};
+  for (const d of byType(bench, 'dmm')) {
+    const { mode, zeroErr, spanErr } = d.props;
+    if (mode === 'V') {
+      const v = voltageBetween(els, N, N(`${d.id}:v`), N(`${d.id}:com`));
+      dmm[d.id] = { real: v, reading: v === null ? null : v * (1 + spanErr) + zeroErr, unit: 'V' };
+    } else {
+      const loop = loopCurrent(
+        els,
+        N,
+        els.find((e) => e.id === `${d.id}/m`)!,
+      );
+      const mA = loop.closed && Number.isFinite(loop.mA) ? loop.mA : loop.closed ? 999 : null;
+      dmm[d.id] = {
+        real: mA,
+        reading: mA === null ? null : mA * (1 + spanErr) + zeroErr * 10,
+        unit: 'mA',
+        loop,
+      };
+    }
+  }
+
   /* ── módulos de pressão ── */
   const cp: Evaluation['cp'] = {};
   const moduleAt = (slot: CpSlot): DeviceOf<'cpModule'> | undefined => {
@@ -408,17 +501,41 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
     };
   };
 
-  const probeReading = (idx: 1 | 2 | 3): ChReading => {
+  /** Probe AUX: Smart Probe no conector do topo, com a própria curva gravada. */
+  const probeAuxReading = (): ChReading => {
     const other = nets.plug.get(C('sp'));
     const d = other ? nets.devices.get(other.split(':')[0]) : undefined;
     if (!d || d.type !== 'smartProbe')
-      return { status: 'nomodule', value: 0, unit: tu, res: 0.001, base: 0, note: 'PROBE' };
-    const cfg = s.config.probes[idx - 1];
-    if (cfg.type !== 'Pt100')
-      return { status: 'error', value: 0, unit: tu, res: 0.001, base: 0, note: 'TIPO' };
-    const R = cvdResistance(d.props.coefs, sensorTemp(d.id));
-    const T = cvdTemperature({ A: cfg.A, B: cfg.B, C: cfg.C, R0: cfg.R0 }, R);
+      return { status: 'nomodule', value: 0, unit: tu, res: 0.001, base: 0, note: 'PROBE AUX' };
+    // a Smart Probe traz os próprios coeficientes de calibração gravados: lê a temperatura real
+    const T = sensorTemp(d.id);
     return { status: 'ok', value: tempOut(T, tu), unit: tu, res: 0.001, base: T };
+  };
+
+  /**
+   * Probe 1/2/3 (manual 7.8/7.9): sensor padrão ligado nos bornes da ENTRADA.
+   * Pt100 IEC sempre a 4 fios (A em 1+2, B em 3+4); termopar R/S com + no borne 2 e − no 3.
+   * A temperatura sai da curva com os coeficientes do certificado digitados no CAPPO.
+   */
+  const probeReading = (idx: 1 | 2 | 3): ChReading => {
+    const cfg = s.config.probes[idx - 1];
+    const coefs = { A: cfg.A, B: cfg.B, C: cfg.C, R0: cfg.R0 };
+    if (cfg.type === 'Pt100') {
+      const open: ChReading = { status: 'open', value: 0, unit: tu, res: 0.001, base: NaN };
+      if (N(C('in1')) !== N(C('in2')) || N(C('in3')) !== N(C('in4'))) return open;
+      const r = resistanceBetween(els, N, N(C('in1')), N(C('in3')));
+      if (r.ohms === null) return open;
+      if (r.ohms > 500) return { ...open, status: 'over' };
+      const T = probePtTemp(coefs, r.ohms);
+      const st: ChStatus = T > 850 ? 'over' : T < -200 ? 'under' : 'ok';
+      return { status: st, value: tempOut(T, tu), unit: tu, res: 0.001, base: T };
+    }
+    const v = voltageBetween(els, N, N(C('in2')), N(C('in3')));
+    if (v === null) return { status: 'open', value: 0, unit: tu, res: 0.01, base: NaN };
+    const tj = cfg.rj === 'INT' ? amb + CJ_OFFSET : s.config.rjExt.ch1;
+    const T = probeTcTemp(cfg.type, coefs, v * 1000 + probeTcEmf(cfg.type, coefs, tj));
+    const st: ChStatus = T > 1768 ? 'over' : T < -50 ? 'under' : 'ok';
+    return { status: st, value: tempOut(T, tu), unit: tu, res: 0.01, base: T };
   };
 
   /* ── leitura do canal 1 ── */
@@ -495,8 +612,9 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
         return { status: st, value: disp, unit: r.unit, res: r.res, base: v * 1000 };
       }
       case 'probe':
-      case 'probeAux':
         return probeReading(inp.probe);
+      case 'probeAux':
+        return probeAuxReading();
       case 'pressure':
         return pressureReading(inp.cp, true);
       case 'leak':
@@ -552,7 +670,7 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
   const ch2 = ((): ChReading | null => {
     if (!on || !o.fn) return null;
     if (o.fn === 'pressure') return pressureReading(o.cp, true);
-    if (o.fn === 'probeAux') return probeReading(o.probe);
+    if (o.fn === 'probeAux') return probeAuxReading();
     return null;
   })();
 
@@ -568,6 +686,9 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
     indicator,
     cp,
     pressureAt,
+    gauge,
+    dmm,
+    ipConv,
     sensorTemp,
     inputHz,
   };

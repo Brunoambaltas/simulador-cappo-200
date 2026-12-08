@@ -1,4 +1,5 @@
 import { TC_COLORS } from './thermocouple';
+import { certificateCoefs, probeTcType } from './probe';
 import { CVD_IEC } from './rtd';
 import type { Device, DevicePropsMap, DeviceType, Terminal, TerminalDef, TerminalKind } from './types';
 
@@ -134,16 +135,21 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   },
   smartProbe: {
     type: 'smartProbe',
-    name: 'Smart Probe (Pt100 de referência)',
-    short: 'Smart Probe (Pt100 de referência)',
+    name: 'Smart Probe (Probe AUX, Pt100 de referência)',
+    short: 'Smart Probe (Probe AUX)',
     category: 'Sensores',
     w: 200,
     h: 150,
-    defaults: () => ({ coefs: { A: 3.9083e-3, B: -5.775e-7, C: -4.183e-12, R0: 100.012 }, inOven: true }),
+    defaults: () => ({
+      coefs: { A: 3.9083e-3, B: -5.775e-7, C: -4.183e-12, R0: 100.012 },
+      inOven: true,
+      tag: 'SP-001',
+    }),
     terminals: () => [
       t('plug', 'Plugue', 'plugSmartProbe', 85, 150, PLUG, 'Plugue da Smart Probe (vai no topo do CAPPO)'),
     ],
-    description: 'Sonda de referência com coeficientes de certificado. Plugue no conector do topo.',
+    description:
+      'Probe auxiliar Ecil: já traz a própria curva gravada. Plugue no conector do topo; Entrada › Probe AUX.',
   },
   txTemp: {
     type: 'txTemp',
@@ -318,6 +324,87 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     defaults: () => ({}),
     terminals: () => [t('plug', 'USB-B', 'plugUSB', 70, 0, PLUG, 'Plugue USB-B (lateral do CAPPO)')],
     description: 'Carrega a bateria do CAPPO; aparece "P" no ícone.',
+  },
+  refProbe: {
+    type: 'refProbe',
+    name: 'Sensor padrão calibrado (Probe 1/2/3)',
+    short: 'Sensor padrão calibrado (Probe)',
+    category: 'Sensores',
+    w: 250,
+    h: 205,
+    defaults: () => ({ kind: 'Pt100', coefs: certificateCoefs('Pt100'), tag: 'PADRAO-1', inOven: true }),
+    terminals: (p) =>
+      p.kind === 'Pt100'
+        ? [
+            t('A1', 'V1', 'eletrico', 35, 205, RED, 'Fio vermelho (lado A) — borne 1 da ENTRADA'),
+            t('A2', 'V2', 'eletrico', 85, 205, RED, 'Fio vermelho (lado A) — borne 2 da ENTRADA'),
+            t('B1', 'B1', 'eletrico', 165, 205, WHITE, 'Fio branco (lado B) — borne 3 da ENTRADA'),
+            t('B2', 'B2', 'eletrico', 215, 205, WHITE, 'Fio branco (lado B) — borne 4 da ENTRADA'),
+          ]
+        : [
+            t(
+              '+',
+              '+',
+              'eletrico',
+              85,
+              205,
+              TC_COLORS[probeTcType(p.kind)].pos,
+              'Fio positivo (preto, ANSI R/S)',
+            ),
+            t('-', '−', 'eletrico', 165, 205, RED, 'Fio negativo (vermelho, ANSI)'),
+          ],
+    internal: (p) =>
+      p.kind === 'Pt100'
+        ? [
+            ['A1', 'A2'],
+            ['B1', 'B2'],
+          ]
+        : [],
+    description:
+      'Pt100 a 4 fios ou termopar R/S com certificado (coeficientes A, B, C, R0). Entrada › Probe › Probe 1/2/3.',
+  },
+  gauge: {
+    type: 'gauge',
+    name: 'Manômetro (sob teste)',
+    short: 'Manômetro sob teste',
+    category: 'Pressão',
+    w: 240,
+    h: 240,
+    defaults: () => ({ fs: 10, zeroErr: 0.05, spanErr: -0.08, res: 0.1 }),
+    terminals: () => [t('p', 'Tomada', 'pneumatico', 120, 240, HOSE, 'Tomada de pressão do manômetro')],
+    description: 'Só indica a pressão (ponteiro). Compare com o módulo CP e anote o erro em cada ponto.',
+  },
+  dmm: {
+    type: 'dmm',
+    name: 'Multímetro digital (sob teste)',
+    short: 'Multímetro digital sob teste',
+    category: 'Fontes e acessórios',
+    w: 220,
+    h: 200,
+    defaults: () => ({ mode: 'V', zeroErr: 0.0012, spanErr: 0.0015 }),
+    terminals: (p) => [
+      t('com', 'COM', 'eletrico', 65, 200, BLACK, 'COM (−) do multímetro'),
+      p.mode === 'V'
+        ? t('v', 'V', 'eletrico', 155, 200, RED, 'Entrada V (+) do multímetro')
+        : t('ma', 'mA', 'eletrico', 155, 200, RED, 'Entrada mA (+) do multímetro'),
+    ],
+    description: 'Multímetro a aferir: a Saída do CAPPO gera V ou mA padrão e você compara a leitura.',
+  },
+  ipConv: {
+    type: 'ipConv',
+    name: 'Conversor I/P 4–20 mA → 3–15 psi',
+    short: 'Conversor I/P (corrente → pressão)',
+    category: 'Transmissores e campo',
+    w: 240,
+    h: 185,
+    defaults: () => ({ zeroErr: 0.004, spanErr: -0.006 }),
+    terminals: () => [
+      t('+', '+', 'eletrico', 45, 185, RED, 'Entrada 4–20 mA (+)'),
+      t('-', '−', 'eletrico', 105, 185, BLACK, 'Entrada 4–20 mA (−)'),
+      t('p', 'Saída ar', 'pneumatico', 190, 185, HOSE, 'Saída pneumática 0,2–1,0 bar'),
+    ],
+    description:
+      'Recebe 4–20 mA e gera 0,2–1,0 bar (3–15 psi). Saída mA do CAPPO + módulo CP lendo a pressão.',
   },
 };
 

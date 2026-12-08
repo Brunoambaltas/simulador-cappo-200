@@ -91,7 +91,28 @@ const txt = (lines: string[], color = '#111', size = 8) => (
   </>
 );
 
-export const GLYPHS: Record<string, { bg: string; g: ReactNode }> = {
+export /** Ícone COEF do manual: quadrantes A B / C R0, o coeficiente da vez em vermelho. */
+const coefG = (on: 'A' | 'B' | 'C' | 'R0') => (
+  <>
+    {(
+      [
+        ['A', 3, 3],
+        ['B', 20, 3],
+        ['C', 3, 20],
+        ['R0', 20, 20],
+      ] as const
+    ).map(([k, x, y]) => (
+      <g key={k}>
+        <rect x={x} y={y} width="17" height="17" fill={k === on ? '#e81c1c' : '#1438d8'} stroke="#fff" />
+        <text x={x + 8.5} y={y + 13} fontSize={k === 'R0' ? 9 : 12} fill="#fff" textAnchor="middle">
+          {k}
+        </text>
+      </g>
+    ))}
+  </>
+);
+
+const GLYPHS: Record<string, { bg: string; g: ReactNode }> = {
   // Entrada / Saída
   tc: { bg: '#e81c1c', g: tcSym() },
   rtd: { bg: '#1438d8', g: rtdSym() },
@@ -189,6 +210,15 @@ export const GLYPHS: Record<string, { bg: string; g: ReactNode }> = {
     ),
   },
   probeCfg: { bg: '#e81c1c', g: scurve },
+  probeN: { bg: '#1438d8', g: scurve },
+  pt100: { bg: '#20c03a', g: rtdSym() },
+  pType: { bg: '#7a5a20', g: txt(['mV mA', 'V  Tc', 'Pt100'], '#f2ec3a', 8) },
+  pTag: { bg: '#1f8a2e', g: txt(['TIC', 'FIC', 'NOME?'], '#f2ec3a', 8) },
+  coefA: { bg: '#fff', g: coefG('A') },
+  coefB: { bg: '#fff', g: coefG('B') },
+  coefC: { bg: '#fff', g: coefG('C') },
+  coefR0: { bg: '#fff', g: coefG('R0') },
+  pTest: { bg: '#8a2a3a', g: txt(['2+2', '2x2', '=4'], '#f2ec3a', 9) },
   ramp: { bg: '#ffffff', g: ramp },
   unit: { bg: '#7fc8b0', g: txt(['PRESS', '-----', 'TEMP'], '#fff', 8) },
   rj: {

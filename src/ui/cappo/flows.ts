@@ -14,6 +14,7 @@ import {
 import { TC_TYPES } from '../../engine/thermocouple';
 import type { InFn, VRange } from '../../engine/types';
 import { useApp, type Screen } from '../../store/store';
+import { startProbeEdit } from './ConfigPages';
 
 const S = () => useApp.getState();
 const push = (s: Screen) => S().push(s);
@@ -96,12 +97,17 @@ export function selectIn(id: InFn) {
         );
       return (set({ fn: 'escalaX' }), done());
     case 'probe':
-    case 'probeAux':
-      return list(
+      // manual 7.8: PROBE 1, PROBE 2, PROBE 3, PROBE AUX, Sair
+      return push({
+        id: 'list',
         title,
-        S().cappo.config.probes.map((p, i) => `PROBE ${i + 1}  ${p.tag}`),
-        (i) => (set({ fn: id, probe: (i + 1) as 1 }), done()),
-      );
+        items: ['PROBE 1', 'PROBE 2', 'PROBE 3', 'PROBE AUX'],
+        icons: ['probeN', 'probeN', 'probeN', 'probeAux'],
+        pick: (i) => (i < 3 ? set({ fn: 'probe', probe: (i + 1) as 1 }) : set({ fn: 'probeAux' }), done()),
+      });
+    case 'probeAux':
+      // manual 7.9: vai direto para a tela principal
+      return (set({ fn: 'probeAux' }), done());
     case 'leak':
     case 'pressure':
       return ask(['CP1', 'CP2'], (j) => (set({ fn: id, cp: j ? 'CP2' : 'CP1' }), done()));
@@ -169,11 +175,7 @@ export function selectOut(id: OutMenuId) {
     case 'pressure':
       return ask(['CP1', 'CP2'], (j) => (set({ fn: 'pressure', cp: j ? 'CP2' : 'CP1' }), done()));
     case 'probeAux':
-      return list(
-        title,
-        st.cappo.config.probes.map((p, i) => `PROBE ${i + 1}  ${p.tag}`),
-        (i) => (set({ fn: 'probeAux', probe: (i + 1) as 1 }), done()),
-      );
+      return (set({ fn: 'probeAux' }), done());
     default:
       return (set({ fn: id }), done());
   }
@@ -185,9 +187,9 @@ export function selectCfg(id: CfgId) {
     return push({
       id: 'list',
       title: 'PROBE',
-      items: S().cappo.config.probes.map((_, i) => `PROBE ${i + 1}`),
-      icons: ['probeCfg', 'probeCfg', 'probeCfg'],
-      pick: (i) => push({ id: 'cfg', page: `probe${i + 1}` as never }),
+      items: ['PROBE 1', 'PROBE 2', 'PROBE 3', 'PROBE AUX'],
+      icons: ['probeN', 'probeN', 'probeN', 'probeAux'],
+      pick: (i) => (i < 3 ? startProbeEdit((i + 1) as 1) : push({ id: 'cfg', page: 'probeAux' })),
     });
   }
   if (id === 'protection') {

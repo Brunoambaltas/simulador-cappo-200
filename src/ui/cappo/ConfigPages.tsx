@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { c565css, CFG_MENU, DEFAULT_COLORS, IN_MENU, OUT_MENU, rampUnit, tr } from '../../engine/cappo';
 import { formatValue } from '../../engine/format';
-import { cvdResistance, cvdTemperature } from '../../engine/rtd';
+import { PROBE_KINDS, probePtTemp, probeTcTemp, type ProbeKind } from '../../engine/probe';
+import { tempOut } from '../../engine/units';
 import type { C565, CappoConfig, ChColors, ProbeCfg, RampType } from '../../engine/types';
 import { PRESSURE_UNITS } from '../../engine/units';
 import { useApp, type Screen } from '../../store/store';
 import { Rows, SBtn, Title, useLang, type Row } from './Common';
+import { Glyph } from './Icons';
 
 const S = () => useApp.getState();
 const cfg = () => S().cappo.config;
@@ -114,61 +116,165 @@ function Colors() {
   );
 }
 
-/* ── Probe 1–3 ── */
+/* ── Probe 1–3 (manual 6.3): grade TIPO/TAG/COEF A–R0/TESTE/Sair + resumo ── */
+const KIND_LABEL: Record<ProbeKind, string> = { Pt100: 'Pt 100 IEC', 'TC R': 'TC R', 'TC S': 'TC S' };
+/** Rascunho da probe em edição: só vai para a configuração ao responder SIM em "Deseja salvar?". */
+const probeDraft: { n: number; p: ProbeCfg | null; test: string | null } = { n: 0, p: null, test: null };
+export function startProbeEdit(n: 1 | 2 | 3) {
+  probeDraft.n = n;
+  probeDraft.p = { ...cfg().probes[n - 1] };
+  probeDraft.test = null;
+  push({ id: 'cfg', page: `probe${n}` });
+}
+const fmtE = (v: number) => {
+  const [m, e] = v.toExponential(5).split('e');
+  const ee = Math.abs(+e).toString().padStart(2, '0');
+  return `${v < 0 ? '' : '+'}${m}E${+e < 0 ? '-' : '+'}${ee}`;
+};
 function Probe({ n }: { n: 1 | 2 | 3 }) {
-  const p = useApp((s) => s.cappo.config.probes[n - 1]);
-  const ev = useApp((s) => s.ev);
-  const bench = useApp((s) => s.bench);
-  const [test, setTest] = useState<string | null>(null);
+  const saved = useApp((s) => s.cappo.config.probes[n - 1]);
+  const [, bump] = useState(0);
+  const touch = useApp((s) => s.touch);
+  if (probeDraft.n !== n || !probeDraft.p) {
+    probeDraft.n = n;
+    probeDraft.p = { ...saved };
+  }
+  const p = probeDraft.p;
   const setP = (patch: Partial<ProbeCfg>) => {
-    const probes = [...cfg().probes] as CappoConfig['probes'];
-    probes[n - 1] = { ...probes[n - 1], ...patch };
-    setC({ probes });
+    probeDraft.p = { ...probeDraft.p!, ...patch };
+    bump((x) => x + 1);
   };
+  const pt = p.type === 'Pt100';
   const coef = (k: 'A' | 'B' | 'C' | 'R0') => () =>
-    num(
-      `PROBE ${n} · ${k}`,
-      k === 'R0' ? 0 : -1,
-      k === 'R0' ? 2000 : 1,
-      k === 'R0' ? 0.001 : 1e-15,
-      k === 'R0' ? 'Ω' : '',
-      p[k],
-      (v) => setP({ [k]: v }),
-      k !== 'R0',
-    );
-  const runTest = () => {
-    const other = ev.nets.plug.get('cappo:sp');
-    const d = other ? bench.devices.find((x) => x.id === other.split(':')[0]) : undefined;
-    if (!d || d.type !== 'smartProbe') return setTest(tr('noProbe', cfg().lang));
-    if (p.type !== 'Pt100') return setTest('TIPO TC: sem teste de R');
-    const R = cvdResistance(d.props.coefs, ev.sensorTemp(d.id));
-    const T = cvdTemperature(p, R);
-    setTest(`R = ${formatValue(R, 0.001)} Ω → ${formatValue(T, 0.001)} °C`);
-  };
-  const rows: Row[] = [
-    {
-      label: 'TIPO',
-      value: p.type,
-      onTap: () =>
+    num(`COEF. ${k}`, -9.99999e33, 9.99999e33, 0.00001, '', p[k], (v) => setP({ [k]: v }), true);
+  const pickType = () =>
+    push({
+      id: 'list',
+      title: 'TIPO',
+      items: PROBE_KINDS.map((k) => KIND_LABEL[k]),
+      icons: ['pt100', 'tc:R', 'tc:S'],
+      pick: (i) => {
+        const kind = PROBE_KINDS[i];
+        if (kind === 'Pt100') return (setP({ type: kind }), S().pop());
         push({
-          id: 'list',
-          title: 'TIPO',
-          items: ['Pt100', 'TC R', 'TC S'],
-          pick: (i) => (setP({ type: (['Pt100', 'TC R', 'TC S'] as const)[i] }), S().pop()),
-        }),
-    },
-    { label: 'TAG', value: p.tag, onTap: () => text('TAG', p.tag, 12, (t) => setP({ tag: t })) },
-    { label: 'A', value: p.A.toExponential(4), onTap: coef('A') },
-    { label: 'B', value: p.B.toExponential(4), onTap: coef('B') },
-    { label: 'C', value: p.C.toExponential(4), onTap: coef('C') },
-    { label: 'R0', value: `${formatValue(p.R0, 0.001)} Ω`, onTap: coef('R0') },
-    { label: 'TESTE', value: '▶', onTap: runTest },
+          id: 'dialog',
+          question: 'SELECIONE A JUNTA DE REFERÊNCIA',
+          options: ['INTERNA', 'EXTERNA'],
+          pick: (j) => {
+            setP({ type: kind, rj: j ? 'EXT' : 'INT' });
+            S().pop();
+            S().pop();
+          },
+        });
+      },
+    });
+  const runTest = () =>
+    pt
+      ? num('Digite a Resistência', 0, 4000, 0.001, 'Ω', 100, (r) => {
+          probeDraft.test = `R = ${formatValue(r, 0.001)} Ω → T = ${formatValue(probePtTemp(p, r), 0.001)} °C`;
+          bump((x) => x + 1);
+        })
+      : num('Digite a FEM em uV', -300, 22000, 1, 'µV', 0, (uv) => {
+          probeDraft.test = `FEM = ${formatValue(uv, 1)} µV → T = ${formatValue(probeTcTemp(p.type, p, uv / 1000), 0.01)} °C`;
+          bump((x) => x + 1);
+        });
+  const exit = () => {
+    const changed = JSON.stringify(p) !== JSON.stringify(saved);
+    const leave = () => {
+      probeDraft.p = null;
+      S().pop();
+    };
+    if (!changed) return leave();
+    push({
+      id: 'dialog',
+      question: 'DESEJA SALVAR AS ALTERAÇÕES?',
+      options: ['SIM', 'NÃO'],
+      pick: (j) => {
+        if (j === 0) {
+          const probes = [...cfg().probes] as CappoConfig['probes'];
+          probes[n - 1] = { ...p };
+          setC({ probes });
+        }
+        S().pop();
+        leave();
+      },
+    });
+  };
+  const cells: [string, string, () => void][] = [
+    ['pType', 'TIPO', pickType],
+    ['pTag', 'TAG', () => text('TAG', p.tag, 8, (t) => setP({ tag: t }))],
+    ['coefA', 'COEF. A', coef('A')],
+    ['coefB', 'COEF. B', coef('B')],
+    ['coefC', 'COEF. C', coef('C')],
+    ...(pt ? ([['coefR0', 'COEF. R0', coef('R0')]] as [string, string, () => void][]) : []),
+    ['pTest', 'TESTE', runTest],
+    ['exit', 'Sair', exit],
   ];
   return (
     <>
       <Title>PROBE {n}</Title>
+      <div className="probe-grid">
+        {cells.map(([g, l, f]) => (
+          <button key={l} aria-label={l} onClick={() => (touch(), f())}>
+            <Glyph id={g} size={34} />
+            {l}
+          </button>
+        ))}
+      </div>
+      <div className="probe-sum">
+        <div>
+          <span>Tipo:</span> {pt ? 'Pt 100 4 Fios' : `${p.type} Rj ${p.rj === 'INT' ? 'Interna' : 'Externa'}`}
+        </div>
+        <div>
+          <span>TAG:</span> {p.tag}
+        </div>
+        <div>
+          <span>COEFICIENTE A:</span> {fmtE(p.A)}
+        </div>
+        <div>
+          <span>COEFICIENTE B:</span> {fmtE(p.B)}
+        </div>
+        <div>
+          <span>COEFICIENTE C:</span> {fmtE(p.C)}
+        </div>
+        {pt && (
+          <div>
+            <span>COEFICIENTE R0:</span> {fmtE(p.R0)}
+          </div>
+        )}
+        {probeDraft.test && <div className="probe-test">{probeDraft.test}</div>}
+      </div>
+    </>
+  );
+}
+
+/* ── PROBE AUX (Smart Probe): só TAG e teste ── */
+function ProbeAux() {
+  const ev = useApp((s) => s.ev);
+  const bench = useApp((s) => s.bench);
+  const setProps = useApp((s) => s.setProps);
+  const unit = useApp((s) => s.cappo.config.tempUnit);
+  const other = ev.nets.plug.get('cappo:sp');
+  const d = other ? bench.devices.find((x) => x.id === other.split(':')[0]) : undefined;
+  const sp = d?.type === 'smartProbe' ? d : undefined;
+  const rows: Row[] = sp
+    ? [
+        { label: 'TIPO', value: 'Pt 100 (curva gravada na probe)' },
+        {
+          label: 'TAG',
+          value: sp.props.tag,
+          onTap: () => text('TAG', sp.props.tag, 8, (t) => setProps<'smartProbe'>(sp.id, { tag: t })),
+        },
+        {
+          label: 'TESTE',
+          value: `${formatValue(tempOut(ev.sensorTemp(sp.id), unit), 0.001)} ${unit}`,
+        },
+      ]
+    : [{ label: tr('noProbe', cfg().lang), value: 'conecte no topo' }];
+  return (
+    <>
+      <Title>PROBE AUX</Title>
       <Rows rows={rows} />
-      {test && <div style={{ padding: '4px 10px', fontWeight: 700, fontSize: 13 }}>{test}</div>}
     </>
   );
 }
@@ -340,6 +446,8 @@ export function ConfigPage({ page }: { page: string }) {
     case 'probe2':
     case 'probe3':
       return <Probe n={+page.slice(5) as 1} />;
+    case 'probeAux':
+      return <ProbeAux />;
     case 'ramp':
       return <Ramp />;
     case 'escalaX':

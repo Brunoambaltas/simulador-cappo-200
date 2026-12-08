@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultCappo } from './cappo';
 import { C, makeDevice } from './catalog';
+import { certificateCoefs } from './probe';
 import { alertFor, diagnose } from './diagnose';
 import { evaluate } from './evaluate';
 import { SCENARIOS, cappoDevice } from './scenarios';
@@ -27,7 +28,7 @@ describe('cenários guiados — "Ligações + configurar CAPPO"', () => {
       const errs = diags.filter((d) => d.nivel === 'erro');
       expect(errs.map((e) => e.titulo)).toEqual([]);
       expect(diags.filter((d) => d.nivel === 'aviso').map((e) => e.titulo)).toEqual([]);
-      if (sc.id === 's6' || sc.id === 's7') expect(diags.some((d) => d.nivel === 'ok')).toBe(true);
+      if (['s6', 's7', 's14', 's15'].includes(sc.id)) expect(diags.some((d) => d.nivel === 'ok')).toBe(true);
       else expect(ev.ch1.status).toBe('ok');
     });
   }
@@ -123,6 +124,137 @@ describe('cenários guiados — "Ligações + configurar CAPPO"', () => {
   it('cenário 12: 36 m³/h com K = 36 → 360 Hz', () => {
     const r = SCENARIOS[11].build('full', defaultCappo());
     expect(evaluate(r.bench, r.cappo).ch1.value).toBeCloseTo(360, 6);
+  });
+});
+
+const sc = (id: string) => {
+  const r = SCENARIOS.find((x) => x.id === id)!.build('full', defaultCappo());
+  return { ...r, ev: evaluate(r.bench, r.cappo) };
+};
+const setProps = (b: Bench, type: string, p: object): Bench => ({
+  ...b,
+  devices: b.devices.map((d) => (d.type === type ? ({ ...d, props: { ...d.props, ...p } } as typeof d) : d)),
+});
+
+describe('novos equipamentos', () => {
+  it('cenário 13: manômetro indica pressão + erros; CAPPO lê o padrão', () => {
+    const { ev } = sc('s13');
+    expect(ev.ch1.base).toBeCloseTo(5, 6);
+    expect(ev.gauge.pg1.bar).toBeCloseTo(5, 6);
+    expect(ev.gauge.pg1.reading).toBeCloseTo(5 + 0.05 - 0.08 * 0.5, 6);
+  });
+  it('cenário 14: multímetro V lê a Saída de 5 V', () => {
+    const { ev } = sc('s14');
+    expect(ev.dmm.dmm1.real).toBeCloseTo(5, 6);
+    expect(ev.dmm.dmm1.reading).toBeCloseTo(5 * 1.0015 + 0.0012, 6);
+  });
+  it('cenário 15: multímetro mA em série lê 12 mA; em paralelo com fonte = curto', () => {
+    const { ev, bench, cappo } = sc('s15');
+    expect(ev.dmm.dmm1.real).toBeCloseTo(12, 6);
+    const b2: Bench = {
+      ...bench,
+      devices: [...bench.devices, makeDevice('supply24', 'ps', 600, 0)],
+      wires: [
+        { id: 'a', a: 'dmm1:ma', b: 'ps:+', kind: 'cabo' },
+        { id: 'b', a: 'dmm1:com', b: 'ps:-', kind: 'cabo' },
+      ],
+    };
+    const t = diagnose(b2, cappo, evaluate(b2, cappo)).map((d) => d.titulo);
+    expect(t).toContain('Multímetro em mA ligado em paralelo com a fonte');
+  });
+  it('cenário 15: multímetro mA invertido é bloqueado', () => {
+    const { bench, cappo } = sc('s15');
+    bench.wires = [
+      { id: 'a', a: 'dmm1:ma', b: C('out2'), kind: 'cabo' },
+      { id: 'b', a: 'dmm1:com', b: C('out1'), kind: 'cabo' },
+    ];
+    const ev = evaluate(bench, cappo);
+    expect(ev.dmm.dmm1.real).toBe(0);
+    expect(diagnose(bench, cappo, ev).map((d) => d.titulo)).toContain('Multímetro (mA) invertido');
+  });
+  it('cenário 16: I/P 12 mA → ≈ 0,6 bar no módulo de 2 bar', () => {
+    const { ev } = sc('s16');
+    expect(ev.ipConv.ip1.mA).toBeCloseTo(12, 6);
+    expect(ev.ch1.base).toBeCloseTo(0.6 + 0.004 - 0.006 * 0.5, 6);
+    expect(ev.ch1.status).toBe('ok');
+  });
+  it('cenário 17: Probe Pt100 padrão lê a temperatura do forno com os coeficientes do certificado', () => {
+    const { ev, bench, cappo } = sc('s17');
+    expect(ev.ch1.base).toBeCloseTo(120, 6);
+    // coeficientes nominais digitados → erro e aviso
+    const c2 = {
+      ...cappo,
+      config: {
+        ...cappo.config,
+        probes: cappo.config.probes.map((p, i) =>
+          i === 0 ? { ...p, A: 3.9083e-3, B: -5.775e-7, C: -4.183e-12, R0: 100 } : p,
+        ) as typeof cappo.config.probes,
+      },
+    };
+    const ev2 = evaluate(bench, c2);
+    expect(Math.abs(ev2.ch1.base - 120)).toBeGreaterThan(0.01);
+    expect(diagnose(bench, c2, ev2).some((d) => d.titulo.startsWith('Coeficientes do PROBE 1'))).toBe(true);
+  });
+  it('cenário 17: Probe Pt100 a 3 fios (sem borne 4) é recusado', () => {
+    const { bench, cappo } = sc('s17');
+    bench.wires = bench.wires.filter((x) => x.a !== 'std1:B2');
+    const ev = evaluate(bench, cappo);
+    expect(ev.ch1.status).toBe('open');
+    expect(diagnose(bench, cappo, ev).map((d) => d.titulo)).toContain('Probe Pt100 fora da ligação a 4 fios');
+  });
+  it('cenário 18: Probe TC S padrão lê o forno; tipo trocado gera erro', () => {
+    const { ev, bench, cappo } = sc('s18');
+    expect(ev.ch1.base).toBeCloseTo(600, 3);
+    const c2 = { ...cappo, input: { ...cappo.input, probe: 1 as const } };
+    const t = diagnose(bench, c2, evaluate(bench, c2)).map((d) => d.titulo);
+    expect(t.some((x) => /PROBE 1 configurado como Pt 100 IEC/.test(x))).toBe(true);
+  });
+  it('Probe TC R e TC S: curva com desvio do certificado é invertida corretamente', () => {
+    const { bench, cappo } = sc('s18');
+    for (const kind of ['TC R', 'TC S'] as const) {
+      const b = setProps(setProps(bench, 'refProbe', { kind, coefs: certificateCoefs(kind) }), 'oven', {
+        temp: 1000,
+      });
+      const c = {
+        ...cappo,
+        config: {
+          ...cappo.config,
+          probes: cappo.config.probes.map((p, i) =>
+            i === 1 ? { ...p, type: kind, ...certificateCoefs(kind) } : p,
+          ) as typeof cappo.config.probes,
+        },
+      };
+      expect(evaluate(b, c).ch1.base).toBeCloseTo(1000, 3);
+    }
+  });
+});
+
+describe('ligações do Pt100 (manual, itens 6.x)', () => {
+  it('2 fios: sensor entre 2 e 3 + jumper 1-2, Entrada em 3 FIOS → 100 °C', () => {
+    expect(sc('s19').ev.ch1.base).toBeCloseTo(100, 6);
+  });
+  it('2 fios sem o jumper 1-2: leitura aberta e aviso do jumper', () => {
+    const { bench, cappo } = sc('s19');
+    bench.wires = bench.wires.filter((x) => !(x.a === C('in1') || x.b === C('in1')));
+    const ev = evaluate(bench, cappo);
+    expect(ev.ch1.status).toBe('open');
+    expect(diagnose(bench, cappo, ev).map((d) => d.titulo)).toContain('RTD a 2 fios: falta o jumper 1-2');
+  });
+  it('3 fios: A em 1 e 2, B em 3 → 100 °C', () => {
+    expect(sc('s20').ev.ch1.base).toBeCloseTo(100, 6);
+  });
+  it('4 fios: A em 1-2, B em 3-4 → leitura; em modo 4 fios sem borne 4 → erro', () => {
+    const { bench, cappo } = SCENARIOS[1].build('full', defaultCappo());
+    const b2 = setProps(bench, 'oven', { temp: 0 });
+    expect(evaluate(b2, cappo).ch1.base).toBeCloseTo(0, 6);
+    b2.wires = b2.wires.filter((x) => x.a !== 'rtd1:B2');
+    const t = diagnose(b2, cappo, evaluate(b2, cappo)).map((d) => d.titulo);
+    expect(t).toContain('Modo 4 fios sem o 4º fio');
+  });
+  it('Saída Pt100: excitação entrando no borne 3 e saindo no 1', () => {
+    const { ev } = sc('s6');
+    expect(ev.out.excitation?.ok).toBe(true);
+    expect(ev.indicator.ti1.pv).toBeCloseTo(100, 6);
   });
 });
 

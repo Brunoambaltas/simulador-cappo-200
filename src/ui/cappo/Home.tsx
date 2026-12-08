@@ -97,9 +97,15 @@ function inLabels(s: CappoState): [string, string] {
       const e = s.config.escalaX;
       return [name, `${e.rangeLo}-${e.rangeHi} ${e.type} → ${e.dispLo}-${e.dispHi} ${e.unit} ${e.fn}`];
     }
-    case 'probe':
+    case 'probe': {
+      const pr = s.config.probes[i.probe - 1];
+      return [
+        `${name} ${i.probe}`,
+        `${pr.tag}  ${pr.type === 'Pt100' ? 'Pt 100 4 FIOS' : `${pr.type} Rj ${pr.rj}`}`,
+      ];
+    }
     case 'probeAux':
-      return [`${name} ${i.probe}`, s.config.probes[i.probe - 1].tag];
+      return [name, 'Pt 100'];
     case 'leak':
     case 'pressure':
       return [`${name} ${i.cp}`, s.config.pressUnit];
@@ -132,7 +138,7 @@ function outLabels(s: CappoState): [string, string] {
     case 'pressure':
       return [`${name} ${o.cp}`, s.config.pressUnit];
     case 'probeAux':
-      return [`${name} ${o.probe}`, s.config.probes[o.probe - 1].tag];
+      return [name, 'Pt 100'];
     case 'autoramp':
       return [name, RAMP_PHASE_LABEL[s.rt.ramp.phase][L]];
     default:

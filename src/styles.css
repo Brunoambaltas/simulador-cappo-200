@@ -1497,3 +1497,122 @@ select:focus-visible,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Config › Probe (manual 6.3): grade de ícones + resumo */
+.probe-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  margin: 2px 6px 0;
+  border: 2px solid #fff;
+  border-radius: 8px;
+  padding: 2px;
+}
+.probe-grid button {
+  border: 0;
+  background: transparent;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  font-size: 9px;
+  padding: 2px 0;
+  cursor: pointer;
+}
+.probe-sum {
+  margin: 4px 10px;
+  font:
+    700 10.5px/1.45 ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
+  color: #fff;
+  overflow: auto;
+  min-height: 0;
+}
+.probe-sum span {
+  display: inline-block;
+  min-width: 112px;
+  color: #9fe6a8;
+}
+.probe-sum .probe-test {
+  margin-top: 3px;
+  color: #f2ec3a;
+}
+
+.dev-body .cert {
+  font:
+    10px/1.35 ui-monospace,
+    Consolas,
+    monospace;
+  color: #335;
+  background: #eef3ea;
+  border-radius: 4px;
+  padding: 2px 4px;
+  margin: 2px 0;
+}
+.dev-body .dmm-lcd {
+  font-size: 20px;
+  text-align: right;
+  letter-spacing: 1px;
+}
+
+/* Meu kit */
+.kit h2 {
+  font-size: 15px;
+  margin: 14px 0 6px;
+  color: #2f5d3c;
+}
+.kit-intro {
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+.kit fieldset {
+  border: 1px solid #dde;
+  border-radius: 8px;
+  margin: 0 0 8px;
+  padding: 4px 8px 6px;
+}
+.kit legend {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  color: #667;
+  font-weight: 700;
+  padding: 0 4px;
+}
+.kit-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.kit-item input {
+  width: 18px;
+  height: 18px;
+  accent-color: #3e7d4f;
+}
+.kit-actions button {
+  border: 1px solid #b9c7bd;
+  background: #fff;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.kit-need {
+  font-size: 12.5px;
+  color: #445;
+}
+.kit-scen.near {
+  opacity: 0.85;
+}
+.kit-tips {
+  padding-left: 18px;
+  font-size: 13px;
+}
+.kit-tips li {
+  margin-bottom: 4px;
+}

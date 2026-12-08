@@ -1,5 +1,6 @@
 import { DEFAULT_OUT_VALUE, defaultCappo } from './cappo';
 import { C, CAPPO_ID, makeDevice } from './catalog';
+import { certificateCoefs, type ProbeKind } from './probe';
 import type { Bench, CappoState, Device, DevicePropsMap, DeviceType, Wire } from './types';
 
 export type ScenarioLevel = 'equip' | 'wires' | 'full';
@@ -9,6 +10,8 @@ export interface Scenario {
   title: string;
   summary: string;
   steps: string[];
+  /** equipamentos necessários (além do CAPPO e de cabos/jumpers) */
+  needs: DeviceType[];
   build: (level: ScenarioLevel, base: CappoState) => { bench: Bench; cappo: CappoState };
 }
 
@@ -48,6 +51,7 @@ function scenario(
     title,
     summary,
     steps,
+    needs: [...new Set(devices().map((d) => d.type))],
     build: (level, base) => {
       const bench: Bench = {
         devices: [cappoDevice(), ...devices()],
@@ -77,6 +81,15 @@ const withOut = (s: CappoState, p: Partial<CappoState['output']>): CappoState =>
   ...s,
   output: { ...s.output, ...p },
 });
+
+/** Grava no CAPPO (Config › Probe) os coeficientes do certificado do sensor padrão. */
+const withProbe = (s: CappoState, idx: 1 | 2 | 3, kind: ProbeKind, tag: string): CappoState => {
+  const c = certificateCoefs(kind);
+  const probes = s.config.probes.map((p, i) =>
+    i === idx - 1 ? { ...p, type: kind, rj: 'INT' as const, tag, A: c.A, B: c.B, C: c.C, R0: c.R0 } : p,
+  ) as CappoState['config']['probes'];
+  return withIn({ ...s, config: { ...s.config, probes } }, { fn: 'probe', probe: idx });
+};
 
 export const SCENARIOS: Scenario[] = [
   scenario(
@@ -317,6 +330,160 @@ export const SCENARIOS: Scenario[] = [
     () => [dev('turbine', 'ft1', 450, 300, { flow: 36 })],
     () => [w('ft1:+', C('in2')), w('ft1:-', C('in3'))],
     (s) => withIn(s, { fn: 'freq' }),
+  ),
+  scenario(
+    's13',
+    '13. Calibrar manômetro com bomba e módulo CP',
+    'O manômetro só indica; o padrão é o módulo CP no CAPPO. Compare os dois na mesma linha de pressão.',
+    [
+      'Mangueiras: bomba saída 1 → manômetro; bomba saída 2 → módulo CP. Plugue do módulo no CP1.',
+      'Entrada › Pressão › CP1. Com a bomba aliviada, toque ZERO.',
+      'Gere 0, 2,5, 5, 7,5 e 10 bar (subindo e descendo) e anote: padrão (CAPPO) × manômetro.',
+      'Erro = manômetro − padrão. Compare com a classe do manômetro (ex.: ±1 % do FE = ±0,1 bar).',
+      'Fora da tolerância? Ajuste o zero/span do manômetro e repita.',
+    ],
+    () => [
+      dev('pump', 'pump1', -320, 240, { pressure: 5, target: 5 }),
+      dev('gauge', 'pg1', 450, 260),
+      dev('cpModule', 'cp1m', 105, 880, { fs: 20 }),
+    ],
+    () => [
+      w('pump1:p1', 'pg1:p', 'mangueira'),
+      w('pump1:p2', 'cp1m:p', 'mangueira'),
+      w('cp1m:plug', C('cp1'), 'plugue'),
+    ],
+    (s) => withIn(s, { fn: 'pressure', cp: 'CP1' }),
+  ),
+  scenario(
+    's14',
+    '14. Aferir multímetro em tensão (V)',
+    'A Saída do CAPPO gera a tensão padrão; o multímetro sob teste mede. Compare em vários pontos.',
+    [
+      'Multímetro em V: ponta vermelha (V) no borne 2 e preta (COM) no borne 3 da SAÍDA.',
+      'Saída › Tensão › 20 V.',
+      'Toque na caixa da Saída e digite 1, 5 e 10 V.',
+      'Erro = leitura do multímetro − valor gerado. Compare com a especificação do multímetro.',
+    ],
+    () => [dev('dmm', 'dmm1', 460, 260, { mode: 'V' })],
+    () => [w('dmm1:v', C('out2')), w('dmm1:com', C('out3'))],
+    (s) => withOut(s, { fn: 'v', vRange: 'V20', value: 5000 }),
+  ),
+  scenario(
+    's15',
+    '15. Aferir multímetro em corrente (mA)',
+    'A Saída gera 4–20 mA (PASSIVO, 24 V internos) e o multímetro mede EM SÉRIE.',
+    [
+      'Multímetro em mA: ponta vermelha (mA) no borne 1 e preta (COM) no borne 2 da SAÍDA.',
+      'Nunca ligue o multímetro em mA em paralelo com uma fonte: é um curto.',
+      'Saída › Corrente › PASSIVO.',
+      'Digite 4, 12 e 20 mA e compare com a leitura do multímetro.',
+    ],
+    () => [dev('dmm', 'dmm1', 460, 260, { mode: 'mA' })],
+    () => [w('dmm1:ma', C('out1')), w('dmm1:com', C('out2'))],
+    (s) => withOut(s, { fn: 'ma', loop: 'PASSIVO', value: 12 }),
+  ),
+  scenario(
+    's16',
+    '16. Conversor I/P com módulo CP de 2 bar',
+    'A Saída gera 4–20 mA para o I/P; o módulo CP de 2 bar mede a pressão gerada (0,2–1,0 bar).',
+    [
+      'I/P + no borne 1 e − no borne 2 da SAÍDA. Saída › Corrente › PASSIVO.',
+      'Mangueira: saída de ar do I/P → módulo CP de 2 bar; plugue no CP1.',
+      'Entrada › Pressão › CP1 (use psi em Config › Unidade de pressão, se preferir).',
+      'Digite 4, 12 e 20 mA: esperado 0,2, 0,6 e 1,0 bar (3, 9 e 15 psi).',
+    ],
+    () => [dev('ipConv', 'ip1', 450, 260), dev('cpModule', 'cp1m', 105, 880, { fs: 2 })],
+    () => [
+      w('ip1:+', C('out1')),
+      w('ip1:-', C('out2')),
+      w('ip1:p', 'cp1m:p', 'mangueira'),
+      w('cp1m:plug', C('cp1'), 'plugue'),
+    ],
+    (s) => withOut(withIn(s, { fn: 'pressure', cp: 'CP1' }), { fn: 'ma', loop: 'PASSIVO', value: 12 }),
+  ),
+  scenario(
+    's17',
+    '17. Sensor padrão Pt100 (PROBE 1, 4 fios)',
+    'Pt100 padrão com certificado lido pela função Probe: sempre a 4 fios, com os coeficientes A, B, C e R0 digitados.',
+    [
+      'Vermelhos (lado A) nos bornes 1 e 2; brancos (lado B) nos bornes 3 e 4 da ENTRADA.',
+      'Config › Probe › PROBE 1 › TIPO › Pt 100 IEC; TAG; COEF A, B, C e R0 do certificado; TESTE; Sair › SIM.',
+      'Entrada › Probe › PROBE 1.',
+      'Use o padrão para comparar com outro sensor no mesmo forno (ex.: Saída › Probe AUX).',
+    ],
+    () => [
+      dev('oven', 'oven1', 440, 20, { setpoint: 120, temp: 120 }),
+      dev('refProbe', 'std1', 460, 290, {
+        kind: 'Pt100',
+        coefs: certificateCoefs('Pt100'),
+        tag: 'PT-PADRAO',
+      }),
+    ],
+    () => [w('std1:A1', C('in1')), w('std1:A2', C('in2')), w('std1:B1', C('in3')), w('std1:B2', C('in4'))],
+    (s) => withProbe(s, 1, 'Pt100', 'PT-PADRAO'),
+  ),
+  scenario(
+    's18',
+    '18. Termopar padrão tipo S (PROBE 2)',
+    'Termopar S com certificado (desvio E = A + B·t + C·t²) lido pela função Probe com RJ INTERNA.',
+    [
+      '+ (preto, ANSI) no borne 2 e − (vermelho) no borne 3 da ENTRADA.',
+      'Config › Probe › PROBE 2 › TIPO › TC S › RJ INTERNA; COEF A, B, C do certificado; Sair › SIM.',
+      'Entrada › Probe › PROBE 2.',
+      'Para termopar R, faça o mesmo escolhendo TC R (ex.: PROBE 3).',
+    ],
+    () => [
+      dev('oven', 'oven1', 440, 20, { setpoint: 600, temp: 600 }),
+      dev('refProbe', 'std1', 460, 290, { kind: 'TC S', coefs: certificateCoefs('TC S'), tag: 'TCS-PADRAO' }),
+    ],
+    () => [w('std1:+', C('in2')), w('std1:-', C('in3'))],
+    (s) => withProbe(s, 2, 'TC S', 'TCS-PADRAO'),
+  ),
+  scenario(
+    's19',
+    '19. Pt100 a 2 fios (jumper 1-2)',
+    'Ligação a 2 fios do manual: sensor entre os bornes 2 e 3, jumper unindo 1 e 2, Entrada em 3 FIOS.',
+    [
+      'Fio vermelho no borne 2 e fio branco no borne 3 da ENTRADA.',
+      'Jumper entre os bornes 1 e 2 da ENTRADA.',
+      'Entrada › Termorresistência › Pt100 IEC › 3 FIOS.',
+      'A resistência dos cabos soma na leitura: a 2 fios a incerteza é maior.',
+    ],
+    () => [
+      dev('oven', 'oven1', 440, 30, { setpoint: 100, temp: 100 }),
+      dev('rtd', 'rtd1', 460, 300, { wires: 2 }),
+    ],
+    () => [w('rtd1:A1', C('in2')), w('rtd1:B1', C('in3')), w(C('in1'), C('in2'))],
+    (s) => withIn(s, { fn: 'rtd', rtdCurve: 'Pt100 IEC', wires: 3 }),
+  ),
+  scenario(
+    's20',
+    '20. Pt100 a 3 fios',
+    'Ligação a 3 fios: vermelhos nos bornes 1 e 2, branco no borne 3 (compensa o cabo).',
+    [
+      'Vermelhos (lado A) nos bornes 1 e 2; branco (lado B) no borne 3 da ENTRADA.',
+      'Entrada › Termorresistência › Pt100 IEC › 3 FIOS.',
+    ],
+    () => [
+      dev('oven', 'oven1', 440, 30, { setpoint: 100, temp: 100 }),
+      dev('rtd', 'rtd1', 460, 300, { wires: 3 }),
+    ],
+    () => [w('rtd1:A1', C('in1')), w('rtd1:A2', C('in2')), w('rtd1:B1', C('in3'))],
+    (s) => withIn(s, { fn: 'rtd', rtdCurve: 'Pt100 IEC', wires: 3 }),
+  ),
+  scenario(
+    's21',
+    '21. Verificar a Entrada de resistência com década',
+    'A década resistiva é o padrão: confira a leitura de Ω do CAPPO a 4 fios (dois cabos em cada borne da década).',
+    [
+      'Borne A da década nos bornes 1 e 2 da ENTRADA (dois cabos).',
+      'Borne B da década nos bornes 3 e 4 da ENTRADA (dois cabos).',
+      'Entrada › Resistência › 0 a 500 Ω › 4 FIOS.',
+      'Ajuste 18,52 / 100 / 138,51 / 390,48 Ω (≈ −200, 0, 100 e 850 °C do Pt100) e compare.',
+    ],
+    () => [dev('decade', 'rd1', 460, 280, { ohms: 100 })],
+    () => [w('rd1:a', C('in1')), w('rd1:a', C('in2')), w('rd1:b', C('in3')), w('rd1:b', C('in4'))],
+    (s) => withIn(s, { fn: 'ohm', ohmRange: 500, wires: 4 }),
   ),
 ];
 

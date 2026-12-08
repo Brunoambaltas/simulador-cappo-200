@@ -77,7 +77,7 @@ export interface AppState {
   view: View;
   /** pedido de enquadramento para a bancada (incrementa) */
   focus: { kind: 'fit' | 'screen'; n: number };
-  panel: 'equip' | 'scen' | 'help';
+  panel: 'equip' | 'kit' | 'scen' | 'help';
   drawer: boolean;
   /** painel lateral oculto (telas largas) */
   sideHidden: boolean;

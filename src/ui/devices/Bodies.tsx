@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { br } from '../../engine/format';
+import { certificateCoefs, probePtResistance, probeTcEmf, type ProbeKind } from '../../engine/probe';
 import { astmTolerance, rtdResistance } from '../../engine/rtd';
 import { TC_COLORS, TC_TYPES, type TcType, tcEmf } from '../../engine/thermocouple';
 import type { Device, DeviceOf, DevicePropsMap, DeviceType } from '../../engine/types';
@@ -236,7 +237,7 @@ function SmartProbe({ d }: { d: DeviceOf<'smartProbe'> }) {
     <div className="dev-body" {...stop}>
       <InOven value={d.props.inOven} onChange={(v) => set({ inOven: v })} />
       <div style={{ fontSize: 11 }}>
-        Pt100 de referência · R0 = {br(d.props.coefs.R0, 3)} Ω
+        TAG {d.props.tag} · Pt100 · R0 = {br(d.props.coefs.R0, 3)} Ω
         <br />
         {br(ev.sensorTemp(d.id), 2)} °C
       </div>
@@ -244,22 +245,32 @@ function SmartProbe({ d }: { d: DeviceOf<'smartProbe'> }) {
   );
 }
 
-function ZeroSpan({ zero, span, set }: { zero: number; span: number; set: (z: number, s: number) => void }) {
-  const r = (v: number) => +v.toFixed(3);
+function ZeroSpan({
+  zero,
+  span,
+  set,
+  step = 0.01,
+}: {
+  zero: number;
+  span: number;
+  set: (z: number, s: number) => void;
+  step?: number;
+}) {
+  const r = (v: number) => +v.toFixed(6);
   return (
     <div className="row" style={{ marginTop: 3 }}>
       <span>Zero</span>
-      <button className="mini" aria-label="Zero menos" onClick={() => set(r(zero - 0.01), span)}>
+      <button className="mini" aria-label="Zero menos" onClick={() => set(r(zero - step), span)}>
         −
       </button>
-      <button className="mini" aria-label="Zero mais" onClick={() => set(r(zero + 0.01), span)}>
+      <button className="mini" aria-label="Zero mais" onClick={() => set(r(zero + step), span)}>
         +
       </button>
       <span>Span</span>
-      <button className="mini" aria-label="Span menos" onClick={() => set(zero, r(span - 0.01))}>
+      <button className="mini" aria-label="Span menos" onClick={() => set(zero, r(span - step))}>
         −
       </button>
-      <button className="mini" aria-label="Span mais" onClick={() => set(zero, r(span + 0.01))}>
+      <button className="mini" aria-label="Span mais" onClick={() => set(zero, r(span + step))}>
         +
       </button>
     </div>
@@ -435,21 +446,41 @@ function Turbine({ d }: { d: DeviceOf<'turbine'> }) {
   );
 }
 
-function Gauge({ bar }: { bar: number }) {
-  const min = -1;
-  const max = 25;
-  const a = -225 + ((Math.min(max, Math.max(min, bar)) - min) / (max - min)) * 270;
+function Gauge({
+  bar,
+  min = -1,
+  max = 25,
+  every = 5,
+  size = 96,
+}: {
+  bar: number;
+  min?: number;
+  max?: number;
+  every?: number;
+  size?: number;
+}) {
+  const a = -225 + ((Math.min(max * 1.04, Math.max(min, bar)) - min) / (max - min)) * 270;
   const ticks: ReactNode[] = [];
-  for (let v = 0; v <= 25; v += 5) {
+  for (let v = Math.max(0, min); v <= max + 1e-9; v += every) {
     const ang = ((-225 + ((v - min) / (max - min)) * 270) * Math.PI) / 180;
     ticks.push(
-      <text key={v} x={50 + Math.cos(ang) * 32} y={52 + Math.sin(ang) * 32} fontSize="8" textAnchor="middle">
-        {v}
-      </text>,
+      <g key={v}>
+        <line
+          x1={50 + Math.cos(ang) * 40}
+          y1={50 + Math.sin(ang) * 40}
+          x2={50 + Math.cos(ang) * 45}
+          y2={50 + Math.sin(ang) * 45}
+          stroke="#333"
+          strokeWidth="1.2"
+        />
+        <text x={50 + Math.cos(ang) * 32} y={52.5 + Math.sin(ang) * 32} fontSize="8" textAnchor="middle">
+          {+v.toFixed(2)}
+        </text>
+      </g>,
     );
   }
   return (
-    <svg width="96" height="96" viewBox="0 0 100 100" aria-label={`Manômetro ${br(bar, 2)} bar`}>
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-label={`Manômetro ${br(bar, 2)} bar`}>
       <circle cx="50" cy="50" r="46" fill="#fff" stroke="#333" strokeWidth="3" />
       {ticks}
       <text x="50" y="72" fontSize="8" textAnchor="middle">
@@ -560,6 +591,139 @@ function PSwitch({ d }: { d: DeviceOf<'pswitch'> }) {
   );
 }
 
+function RefProbe({ d }: { d: DeviceOf<'refProbe'> }) {
+  const set = useSet<'refProbe'>(d.id);
+  const T = useApp((s) => s.ev.sensorTemp(d.id));
+  const amb = useApp((s) => s.bench.ambient);
+  const { kind, coefs } = d.props;
+  const pt = kind === 'Pt100';
+  const sig = pt
+    ? `${br(probePtResistance(coefs, T), 3)} Ω`
+    : `${br(probeTcEmf(kind, coefs, T) - probeTcEmf(kind, coefs, amb), 3)} mV`;
+  const e = (v: number) => v.toExponential(4).replace('e', 'E');
+  return (
+    <div className="dev-body" {...stop}>
+      <div className="row">
+        <select
+          value={kind}
+          aria-label="Tipo do sensor padrão"
+          onChange={(ev) => {
+            const k = ev.target.value as ProbeKind;
+            set({ kind: k, coefs: certificateCoefs(k) });
+          }}
+        >
+          <option value="Pt100">Pt100 IEC</option>
+          <option value="TC R">Termopar R</option>
+          <option value="TC S">Termopar S</option>
+        </select>
+        <input
+          value={d.props.tag}
+          maxLength={8}
+          aria-label="TAG do sensor padrão"
+          style={{ width: 70 }}
+          onChange={(ev) => set({ tag: ev.target.value.toUpperCase().slice(0, 8) })}
+        />
+      </div>
+      <InOven value={d.props.inOven} onChange={(v) => set({ inOven: v })} />
+      <div className="cert" aria-label="Coeficientes do certificado">
+        Certificado: A {e(coefs.A)} · B {e(coefs.B)}
+        <br />C {e(coefs.C)}
+        {pt && ` · R0 ${br(coefs.R0, 3)} Ω`}
+      </div>
+      <div style={{ fontSize: 11 }}>
+        {br(T, 2)} °C → <b>{sig}</b>
+      </div>
+    </div>
+  );
+}
+
+function PressureGauge({ d }: { d: DeviceOf<'gauge'> }) {
+  const set = useSet<'gauge'>(d.id);
+  const g = useApp((s) => s.ev.gauge[d.id]);
+  const fs = d.props.fs;
+  return (
+    <div className="dev-body" {...stop}>
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <Gauge bar={g?.reading ?? 0} min={0} max={fs} every={fs / 5} size={118} />
+        <div style={{ fontSize: 11 }}>
+          <select value={fs} aria-label="Fundo de escala" onChange={(e) => set({ fs: +e.target.value })}>
+            <option value={2}>0–2 bar</option>
+            <option value={10}>0–10 bar</option>
+            <option value={16}>0–16 bar</option>
+            <option value={20}>0–20 bar</option>
+          </select>
+          <div style={{ marginTop: 4 }}>Classe 1,0</div>
+          <div>Div. {br(fs / 100, 2)} bar</div>
+          {g?.over && <b style={{ color: '#c62828' }}>ACIMA DO FE</b>}
+        </div>
+      </div>
+      <ZeroSpan
+        zero={d.props.zeroErr}
+        span={d.props.spanErr}
+        step={fs / 200}
+        set={(z, s) => set({ zeroErr: z, spanErr: s })}
+      />
+    </div>
+  );
+}
+
+function Multimeter({ d }: { d: DeviceOf<'dmm'> }) {
+  const set = useSet<'dmm'>(d.id);
+  const r = useApp((s) => s.ev.dmm[d.id]);
+  const isV = d.props.mode === 'V';
+  const txt =
+    !r || r.reading === null
+      ? isV
+        ? '0.000 V'
+        : '0.00 mA'
+      : Math.abs(r.reading) > (isV ? 40 : 400)
+        ? 'OL'
+        : `${r.reading.toFixed(isV ? 3 : 2)} ${r.unit}`;
+  return (
+    <div className="dev-body" {...stop}>
+      <div className="lcd dmm-lcd" aria-label="Display do multímetro">
+        {txt}
+      </div>
+      <div className="row">
+        <span>Escala</span>
+        <select
+          value={d.props.mode}
+          aria-label="Escala do multímetro"
+          onChange={(e) => set({ mode: e.target.value as 'V' })}
+        >
+          <option value="V">V⎓ (tensão)</option>
+          <option value="mA">mA⎓ (corrente)</option>
+        </select>
+      </div>
+      <ZeroSpan
+        zero={d.props.zeroErr}
+        span={d.props.spanErr}
+        step={0.0005}
+        set={(z, s) => set({ zeroErr: z, spanErr: s })}
+      />
+    </div>
+  );
+}
+
+function IpConverter({ d }: { d: DeviceOf<'ipConv'> }) {
+  const set = useSet<'ipConv'>(d.id);
+  const ip = useApp((s) => s.ev.ipConv[d.id]);
+  return (
+    <div className="dev-body" {...stop}>
+      <div className="lcd" style={{ fontSize: 13 }} aria-label="Sinal do conversor">
+        {br(ip?.mA ?? 0, 2)} mA → {br((ip?.bar ?? 0) * 14.5038, 2)} psi
+      </div>
+      <div style={{ fontSize: 11 }}>4–20 mA → 0,2–1,0 bar ({br(ip?.bar ?? 0, 3)} bar)</div>
+      <ZeroSpan
+        zero={d.props.zeroErr}
+        span={d.props.spanErr}
+        step={0.002}
+        set={(z, s) => set({ zeroErr: z, spanErr: s })}
+      />
+    </div>
+  );
+}
+
 function Charger() {
   return (
     <div className="dev-body" style={{ fontSize: 11 }}>
@@ -601,6 +765,14 @@ export function DeviceBody({ d }: { d: Device }) {
       return <PSwitch d={d} />;
     case 'charger':
       return <Charger />;
+    case 'refProbe':
+      return <RefProbe d={d} />;
+    case 'gauge':
+      return <PressureGauge d={d} />;
+    case 'dmm':
+      return <Multimeter d={d} />;
+    case 'ipConv':
+      return <IpConverter d={d} />;
     default:
       return null;
   }

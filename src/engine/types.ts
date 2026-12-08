@@ -1,4 +1,5 @@
 import type { TcType } from './thermocouple';
+import type { ProbeCoefs, ProbeKind } from './probe';
 import type { CvdCoefs, RtdCurve } from './rtd';
 import type { PressureUnit, TempUnit } from './units';
 
@@ -43,7 +44,11 @@ export type DeviceType =
   | 'pump'
   | 'cpModule'
   | 'pswitch'
-  | 'charger';
+  | 'charger'
+  | 'refProbe'
+  | 'gauge'
+  | 'dmm'
+  | 'ipConv';
 
 export type SensorInput = 'TC' | 'Pt100';
 
@@ -53,7 +58,7 @@ export interface DevicePropsMap {
   tc: { tcType: TcType; inOven: boolean };
   rtd: { element: 'Pt100' | 'Pt1000'; wires: 2 | 3 | 4; grade: 'A' | 'B'; inOven: boolean };
   decade: { ohms: number };
-  smartProbe: { coefs: CvdCoefs; inOven: boolean };
+  smartProbe: { coefs: CvdCoefs; inOven: boolean; tag: string };
   txTemp: { input: SensorInput; tcType: TcType; lo: number; hi: number; zeroErr: number; spanErr: number };
   txPress: { lo: number; hi: number; zeroErr: number; spanErr: number };
   indicator: { input: SensorInput; tcType: TcType };
@@ -64,6 +69,14 @@ export interface DevicePropsMap {
   cpModule: { fs: 20 | 2 };
   pswitch: { close: number; open: number; closed: boolean };
   charger: Record<string, never>;
+  /** sensor-padrão calibrado (Probe 1/2/3): Pt100 a 4 fios ou termopar R/S, com certificado */
+  refProbe: { kind: ProbeKind; coefs: ProbeCoefs; tag: string; inOven: boolean };
+  /** manômetro sob teste (só indica) */
+  gauge: { fs: number; zeroErr: number; spanErr: number; res: number };
+  /** multímetro digital sob teste */
+  dmm: { mode: 'V' | 'mA'; zeroErr: number; spanErr: number };
+  /** conversor I/P 4–20 mA → 0,2–1,0 bar (3–15 psi) */
+  ipConv: { zeroErr: number; spanErr: number };
 }
 
 export type Device = {
@@ -145,7 +158,9 @@ export interface ChannelOut extends ChannelCommon {
 }
 
 export interface ProbeCfg {
-  type: 'Pt100' | 'TC R' | 'TC S';
+  type: ProbeKind;
+  /** junta de referência (só termopar R/S) */
+  rj: 'INT' | 'EXT';
   tag: string;
   A: number;
   B: number;

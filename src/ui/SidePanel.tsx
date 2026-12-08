@@ -42,6 +42,144 @@ function Equip() {
   );
 }
 
+/* ── Meu kit: o que o técnico tem em mãos → testes possíveis ── */
+const KIT_KEY = 'simulador-cappo-200:kit';
+const loadKit = (): DeviceType[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(KIT_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((t) => t in SPECS) : [];
+  } catch {
+    return [];
+  }
+};
+/** Testes possíveis com cada equipamento (além dos cenários guiados). */
+const TIPS: Partial<Record<DeviceType, string[]>> = {
+  tc: [
+    'Medir temperatura: Entrada › Termopar (Rj INTERNA).',
+    'Comparar com padrão (Probe ou Smart Probe) no mesmo forno.',
+  ],
+  rtd: [
+    'Medir Pt100 a 2, 3 ou 4 fios: Entrada › Termorresistência.',
+    'Usar como Probe Pt100 (4 fios) com coeficientes do certificado.',
+  ],
+  refProbe: [
+    'Padrão de temperatura: Entrada › Probe › PROBE 1/2/3 (Pt100 4 fios, TC R ou S).',
+    'Teste rápido dos coeficientes: Config › Probe › TESTE.',
+  ],
+  smartProbe: [
+    'Referência pela Smart Probe: Entrada › PROBE AUX ou Saída › PROBE AUX (2ª entrada, Δ e gráfico).',
+  ],
+  decade: [
+    'Verificar a Entrada Ω/RTD do CAPPO.',
+    'Simular Pt100 para um indicador ou transmissor (alternativa à Saída do CAPPO).',
+  ],
+  oven: ['Gerar a temperatura para sensores reais (termopar, Pt100, padrão).'],
+  txTemp: ['Calibrar: Saída simula TC/Pt100 e a Entrada lê 4–20 mA (PASSIVO).'],
+  txPress: ['Calibrar com bomba + módulo CP: Entrada mA, Saída › Pressão (2ª entrada).'],
+  indicator: ['Aferir: Saída do CAPPO simula TC ou Pt100 (entre 3 e 1) e você compara o display.'],
+  valve: ['Comandar e verificar curso: Saída › Corrente 4–20 mA (PASSIVO).'],
+  ipConv: ['Aferir I/P: Saída mA + módulo CP 2 bar lendo a pressão (3–15 psi).'],
+  supply24: ['Loop ativo: fonte externa alimenta o transmissor e o CAPPO mede em mA ATIVO.'],
+  turbine: ['Medir frequência/vazão: Entrada › Frequência ou Contagem de pulsos.'],
+  pump: ['Gerar pressão para manômetro, transmissor, pressostato e Leak Test.'],
+  cpModule: ['Padrão de pressão: Entrada › Pressão (ZERO antes de medir).', 'Leak Test de estanqueidade.'],
+  gauge: ['Calibrar manômetro: bomba + módulo CP; anote padrão × indicação subindo e descendo.'],
+  pswitch: ['Ponto de atuação e histerese: Entrada › Pressão + Saída › Switch Teste.'],
+  dmm: ['Aferir multímetro: Saída do CAPPO gera V (bornes 2-3) ou mA em série (bornes 1-2).'],
+  charger: ['Carregar a bateria e trabalhar ligado à rede (ícone “P”).'],
+};
+
+function Kit() {
+  const [kit, setKit] = useState<DeviceType[]>(loadKit);
+  const load = useApp((s) => s.loadScenario);
+  const setPanel = useApp((s) => s.setPanel);
+  const toggle = (t: DeviceType) => {
+    const next = kit.includes(t) ? kit.filter((x) => x !== t) : [...kit, t];
+    setKit(next);
+    try {
+      localStorage.setItem(KIT_KEY, JSON.stringify(next));
+    } catch {
+      /* ignora */
+    }
+  };
+  const ranked = SCENARIOS.map((sc) => ({ sc, missing: sc.needs.filter((n) => !kit.includes(n)) }));
+  const can = ranked.filter((r) => r.missing.length === 0);
+  const near = ranked.filter(
+    (r) => r.missing.length > 0 && r.missing.length <= 2 && r.sc.needs.some((n) => kit.includes(n)),
+  );
+  const name = (t: DeviceType) => SPECS[t].name;
+  return (
+    <div className="kit">
+      <p className="kit-intro">
+        Marque o que você tem em mãos além do <b>CAPPO 200</b> e dos cabos/jumpers. O simulador mostra os
+        testes que você consegue fazer e monta a bancada para treinar.
+      </p>
+      {CATS.map((c) => (
+        <fieldset key={c}>
+          <legend>{c}</legend>
+          {(Object.values(SPECS) as DeviceSpec[])
+            .filter((s) => s.category === c)
+            .map((s) => (
+              <label key={s.type} className="kit-item">
+                <input
+                  type="checkbox"
+                  checked={kit.includes(s.type as DeviceType)}
+                  onChange={() => toggle(s.type as DeviceType)}
+                />
+                {s.name}
+              </label>
+            ))}
+        </fieldset>
+      ))}
+      <div className="kit-actions">
+        <button onClick={() => (setKit([]), localStorage.removeItem(KIT_KEY))}>Limpar seleção</button>
+      </div>
+      <h2>✓ Você pode fazer ({can.length})</h2>
+      {can.map(({ sc }) => (
+        <article key={sc.id} className="scen kit-scen">
+          <h3>{sc.title}</h3>
+          <p>{sc.summary}</p>
+          <p className="kit-need">
+            Usa: {sc.needs.length ? sc.needs.map(name).join(' · ') : 'só o CAPPO e 2 jumpers'}
+          </p>
+          <div className="btns">
+            <button className="primary" onClick={() => (load(sc.id, 'full'), setPanel('scen'))}>
+              Treinar no simulador
+            </button>
+          </div>
+        </article>
+      ))}
+      {kit.length > 0 && (
+        <>
+          <h2>Outros testes com o seu kit</h2>
+          <ul className="kit-tips">
+            {kit.flatMap((t) =>
+              (TIPS[t] ?? []).map((tip, i) => (
+                <li key={t + i}>
+                  <b>{SPECS[t].short}:</b> {tip}
+                </li>
+              )),
+            )}
+          </ul>
+        </>
+      )}
+      {near.length > 0 && (
+        <>
+          <h2>Falta pouco</h2>
+          {near.map(({ sc, missing }) => (
+            <article key={sc.id} className="scen kit-scen near">
+              <h3>{sc.title}</h3>
+              <p className="kit-need">
+                Falta: <b>{missing.map(name).join(' + ')}</b>
+              </p>
+            </article>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
 function Scen() {
   const load = useApp((s) => s.loadScenario);
   const active = useApp((s) => s.activeScenario);
@@ -117,6 +255,18 @@ function Help() {
         Mostra em tempo real o que está certo (✓), informações (i), avisos (!) e erros (!). O botão <b>ver</b>{' '}
         faz piscar os bornes corretos. Ligação errada abre um alerta com o jeito de corrigir.
       </p>
+      <h2>Novidades desta versão</h2>
+      <ul>
+        <li>
+          <b>Meu kit</b>: marque os equipamentos que você tem e veja os testes possíveis.
+        </li>
+        <li>
+          <b>Probe 1/2/3</b> como no manual: Pt100 IEC sempre a 4 fios (bornes 1-2 e 3-4) ou termopar R/S (+
+          no 2, − no 3), com coeficientes A, B, C e R0 do certificado. <b>PROBE AUX</b> = Smart Probe no topo.
+        </li>
+        <li>Novos equipamentos: manômetro, multímetro, conversor I/P e sensor padrão calibrado.</li>
+        <li>Pt100 a 2 fios (manual): sensor entre os bornes 2 e 3, jumper 1-2 e Entrada em 3 FIOS.</li>
+      </ul>
       <h2>Norma dos sensores</h2>
       <p>
         Termopares ANSI MC96.1: o negativo é sempre <b style={{ color: '#d32020' }}>vermelho</b>. RTD ASTM
@@ -141,6 +291,7 @@ export function SidePanel() {
         {(
           [
             ['equip', 'Equipamentos'],
+            ['kit', 'Meu kit'],
             ['scen', 'Cenários'],
             ['help', 'Como usar'],
           ] as const
@@ -160,6 +311,7 @@ export function SidePanel() {
       </div>
       <div className="side-body">
         {panel === 'equip' && <Equip />}
+        {panel === 'kit' && <Kit />}
         {panel === 'scen' && <Scen />}
         {panel === 'help' && <Help />}
       </div>

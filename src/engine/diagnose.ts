@@ -7,6 +7,7 @@ import { C, CAPPO_ID, specOf, splitRef } from './catalog';
 import { effectiveOutput, V_RANGES } from './cappo';
 import type { Evaluation } from './evaluate';
 import { formatValue } from './format';
+import { type ProbeKind, sameCoefs } from './probe';
 import { TC_COLORS } from './thermocouple';
 import type { Bench, CappoState, Device, DeviceOf, Diagnostic, Nivel, Terminal, TerminalRef } from './types';
 
@@ -241,6 +242,19 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
       continue;
     }
     if (!on) continue;
+    if (inp.fn === 'probe' && s.config.probes[inp.probe - 1].type === `TC ${d.props.tcType}`) {
+      if (ev.ch1.status === 'ok')
+        out.push(
+          mk(
+            `${d.id}-probe`,
+            'ok',
+            `${tag} lido como PROBE ${inp.probe}`,
+            `Lendo ${formatValue(ev.ch1.value, 0.01)} ${unit}. Para usar como padrão, digite os coeficientes do certificado em Config › Probe.`,
+            '',
+          ),
+        );
+      continue;
+    }
     if (inp.fn !== 'tc') {
       out.push(
         mk(
@@ -350,16 +364,45 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
         mk(
           `${d.id}-2w`,
           'aviso',
-          'RTD a 2 fios: faltam jumpers',
-          'O CAPPO mede a 3/4 fios. Com sensor de 2 fios, feche os pares com jumpers.',
-          'Vermelho no borne 1 + jumper 1-2; branco no borne 3 + jumper 3-4 (modo 4 fios). A resistência dos cabos entra na leitura.',
-          [C('in1'), C('in2'), C('in3'), C('in4')],
+          'RTD a 2 fios: falta o jumper 1-2',
+          'Pelo manual, a 2 fios o sensor fica entre os bornes 2 e 3 e os bornes 1 e 2 são unidos por um jumper.',
+          'Vermelho no borne 2, branco no borne 3, jumper entre os bornes 1 e 2; Entrada › Termorresistência › 3 FIOS. A resistência dos cabos entra na leitura.',
+          [C('in1'), C('in2'), C('in3')],
           envol,
         ),
       );
       continue;
     }
     if (!on) continue;
+    if (
+      inp.fn === 'probe' &&
+      s.config.probes[inp.probe - 1].type === 'Pt100' &&
+      d.props.element === 'Pt100'
+    ) {
+      if (d.props.wires !== 4 || (!has(Bs, 'in4') && !has(A, 'in4')))
+        out.push(
+          mk(
+            `${d.id}-probe4w`,
+            'erro',
+            'Probe Pt100 é sempre a 4 fios',
+            'Na função Probe o CAPPO lê o Pt100 só a 4 fios (manual, item 7.8).',
+            'Vermelhos nos bornes 1 e 2; brancos nos bornes 3 e 4 da ENTRADA.',
+            [C('in1'), C('in2'), C('in3'), C('in4')],
+            envol,
+          ),
+        );
+      else if (ev.ch1.status === 'ok')
+        out.push(
+          mk(
+            `${d.id}-probe`,
+            'ok',
+            `Pt100 lido como PROBE ${inp.probe}`,
+            `Lendo ${formatValue(ev.ch1.value, 0.001)} ${unit} com os coeficientes do Probe ${inp.probe}.`,
+            '',
+          ),
+        );
+      continue;
+    }
     if (inp.fn !== 'rtd' && inp.fn !== 'ohm') {
       out.push(
         mk(
@@ -442,6 +485,178 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
           'ok',
           `${tag} ligada corretamente`,
           `Lendo ${formatValue(ev.ch1.value, 0.01)} ${ev.ch1.unit}. No CAPPO use a curva Pt100 IEC (mesma α).`,
+          '',
+        ),
+      );
+  }
+
+  /* ── Sensor padrão (Probe 1/2/3) ── */
+  for (const d of devs('refProbe')) {
+    const kind = d.props.kind;
+    const pt = kind === 'Pt100';
+    const a = pt ? `${d.id}:A1` : `${d.id}:+`;
+    const b = pt ? `${d.id}:B1` : `${d.id}:-`;
+    const A = cap(a);
+    const Bs = cap(b);
+    const tag = pt ? 'Sensor padrão Pt100' : `Sensor padrão termopar ${kind.slice(3)}`;
+    const refs = pt ? [`${d.id}:A1`, `${d.id}:A2`, `${d.id}:B1`, `${d.id}:B2`] : [a, b];
+    const envol = [...refs, ...[...A, ...Bs].map(C)];
+    const certo = pt ? [C('in1'), C('in2'), C('in3'), C('in4')] : [C('in2'), C('in3')];
+    const como = pt
+      ? 'Probe Pt100 é sempre a 4 fios: vermelhos (lado A) nos bornes 1 e 2; brancos (lado B) nos bornes 3 e 4 da ENTRADA.'
+      : '+ (preto, ANSI R/S) no borne 2 e − (vermelho) no borne 3 da ENTRADA.';
+    if (!A.length && !Bs.length) continue;
+    if (N(a) === N(b)) {
+      out.push(
+        mk(
+          `${d.id}-short`,
+          'erro',
+          `${tag} em curto`,
+          'Os dois lados do sensor estão no mesmo nó.',
+          como,
+          certo,
+          envol,
+        ),
+      );
+      continue;
+    }
+    if (outs(A).length || outs(Bs).length) {
+      out.push(
+        mk(
+          `${d.id}-out`,
+          'erro',
+          'Sensor padrão ligado na SAÍDA',
+          'O sensor padrão (Probe 1/2/3) é lido pelos bornes da ENTRADA.',
+          como,
+          certo,
+          envol,
+        ),
+      );
+      continue;
+    }
+    if (pt) {
+      const ok4 =
+        (has(A, 'in1') && has(A, 'in2') && has(Bs, 'in3') && has(Bs, 'in4')) ||
+        (has(Bs, 'in1') && has(Bs, 'in2') && has(A, 'in3') && has(A, 'in4'));
+      if (!ok4) {
+        out.push(
+          mk(
+            `${d.id}-4w`,
+            A.length && Bs.length ? 'erro' : 'info',
+            A.length && Bs.length ? 'Probe Pt100 fora da ligação a 4 fios' : `${tag}: faltam fios`,
+            'Manual, item 7.8: “a ligação do Probe Pt100 é feita sempre a 4 fios”.',
+            como,
+            certo,
+            envol,
+          ),
+        );
+        continue;
+      }
+    } else {
+      if (has(A, 'in3') && has(Bs, 'in2')) {
+        out.push(
+          mk(
+            `${d.id}-inv`,
+            'erro',
+            'Termopar padrão invertido',
+            'O + está no borne 3 e o − no borne 2.',
+            como,
+            certo,
+            envol,
+          ),
+        );
+        continue;
+      }
+      if (!(has(A, 'in2') && has(Bs, 'in3'))) {
+        out.push(
+          mk(
+            `${d.id}-bad`,
+            A.length && Bs.length ? 'erro' : 'info',
+            A.length && Bs.length ? 'Termopar padrão no borne errado' : `${tag}: falta um fio`,
+            'O termopar do Probe é lido entre os bornes 2 (+) e 3 (−) da ENTRADA.',
+            como,
+            certo,
+            envol,
+          ),
+        );
+        continue;
+      }
+    }
+    if (!on) continue;
+    const idxOf = (k: ProbeKind) => s.config.probes.findIndex((p) => p.type === k) + 1;
+    if (inp.fn !== 'probe') {
+      const n = idxOf(kind) || 1;
+      out.push(
+        mk(
+          `${d.id}-cfg`,
+          'aviso',
+          'Entrada não está em Probe',
+          `O ${tag} está ligado, mas a Entrada está em "${inp.fn ?? 'sem função'}".`,
+          `Toque em Entrada › Probe › PROBE ${n}${idxOf(kind) ? '' : ` e, em Config › Probe › PROBE ${n}, escolha o tipo ${kind === 'Pt100' ? 'Pt 100 IEC' : kind}`}.`,
+          [],
+          envol,
+        ),
+      );
+      continue;
+    }
+    const cfg = s.config.probes[inp.probe - 1];
+    if (cfg.type !== kind) {
+      const n = idxOf(kind);
+      out.push(
+        mk(
+          `${d.id}-type`,
+          'erro',
+          `PROBE ${inp.probe} configurado como ${cfg.type === 'Pt100' ? 'Pt 100 IEC' : cfg.type}`,
+          `O sensor ligado é ${kind === 'Pt100' ? 'Pt 100 IEC' : kind}. A leitura sai errada.`,
+          n
+            ? `Entrada › Probe › PROBE ${n} (já configurado como ${kind}).`
+            : `Config › Probe › PROBE ${inp.probe} › TIPO › ${kind === 'Pt100' ? 'Pt 100 IEC' : kind}.`,
+          [],
+          envol,
+        ),
+      );
+      continue;
+    }
+    const cert = d.props.coefs;
+    const typed = { A: cfg.A, B: cfg.B, C: cfg.C, R0: cfg.R0 };
+    if (!sameCoefs(cert, typed, kind)) {
+      const T = ev.sensorTemp(d.id);
+      const err = Number.isFinite(ev.ch1.base) ? ev.ch1.base - T : NaN;
+      out.push(
+        mk(
+          `${d.id}-coef`,
+          'aviso',
+          `Coeficientes do PROBE ${inp.probe} ≠ certificado`,
+          `O CAPPO calcula a temperatura com os coeficientes digitados; os do certificado do sensor (${d.props.tag}) são outros.${Number.isFinite(err) ? ` Erro de ${formatValue(err, 0.001)} °C neste ponto.` : ''}`,
+          `Config › Probe › PROBE ${inp.probe} › COEF: A = ${cert.A.toExponential(4)}, B = ${cert.B.toExponential(4)}, C = ${cert.C.toExponential(4)}${pt ? `, R0 = ${cert.R0.toFixed(3)} Ω` : ''}.`,
+          [],
+          envol,
+        ),
+      );
+      continue;
+    }
+    if (!pt && cfg.rj === 'EXT') {
+      const diff = s.config.rjExt.ch1 - bench.ambient;
+      if (Math.abs(diff) > 0.5) {
+        out.push(
+          mk(
+            `${d.id}-rj`,
+            'aviso',
+            'RJ EXTERNA com termopar nos bornes',
+            `A junta fria está nos bornes do CAPPO, a ${bench.ambient.toFixed(1)} °C, mas a RJ Externa vale ${s.config.rjExt.ch1.toFixed(1)} °C.`,
+            `Config › Probe › PROBE ${inp.probe} › TIPO › ${kind} › RJ INTERNA.`,
+          ),
+        );
+        continue;
+      }
+    }
+    if (ev.ch1.status === 'ok')
+      out.push(
+        mk(
+          `${d.id}-ok`,
+          'ok',
+          `${tag} ligado corretamente (PROBE ${inp.probe})`,
+          `Lendo ${formatValue(ev.ch1.value, ev.ch1.res)} ${unit} com os coeficientes do certificado ${d.props.tag}.`,
           '',
         ),
       );
@@ -1147,6 +1362,279 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
       );
   }
 
+  /* ── Manômetro sob teste ── */
+  const pneuHas = (ref: TerminalRef, type: Device['type']) =>
+    bench.devices.some(
+      (x) =>
+        x.type === type &&
+        [...nets.terminals.values()].some(
+          (t) => t.deviceId === x.id && t.kind === 'pneumatico' && nets.pneu(t.ref) === nets.pneu(ref),
+        ),
+    );
+  for (const d of devs('gauge')) {
+    const ref = `${d.id}:p`;
+    const hosed = bench.wires.some((w) => w.a === ref || w.b === ref);
+    const g = ev.gauge[d.id];
+    if (!hosed) continue;
+    if (!pneuHas(ref, 'pump') && !pneuHas(ref, 'ipConv')) {
+      out.push(
+        mk(
+          `${d.id}-src`,
+          'info',
+          'Manômetro sem fonte de pressão',
+          'A mangueira do manômetro não chega a uma bomba.',
+          'Ligue a tomada do manômetro numa saída da bomba de comparação.',
+          [],
+          [ref],
+        ),
+      );
+      continue;
+    }
+    if (g.over)
+      out.push(
+        mk(
+          `${d.id}-over`,
+          'erro',
+          'Pressão acima do fundo de escala do manômetro',
+          `${g.bar.toFixed(2)} bar num manômetro de ${d.props.fs} bar: pode danificar o tubo de Bourdon.`,
+          'Alivie a bomba e teste só até o fundo de escala.',
+          [],
+          [ref],
+        ),
+      );
+    const cpm = devs('cpModule').find((m) => nets.pneu(`${m.id}:p`) === nets.pneu(ref));
+    if (!cpm) {
+      out.push(
+        mk(
+          `${d.id}-nostd`,
+          'aviso',
+          'Falta o padrão (módulo CP)',
+          'Sem o módulo de pressão na mesma linha, não há com o que comparar o manômetro.',
+          'Ligue o módulo CP na outra saída da bomba e o plugue dele no CP1 do CAPPO.',
+          [C('cp1')],
+          [ref],
+        ),
+      );
+      continue;
+    }
+    if (on && ev.cp[cpm.id].slot && !g.over && (inp.fn === 'pressure' || o.fn === 'pressure'))
+      out.push(
+        mk(
+          `${d.id}-ok`,
+          'ok',
+          'Manômetro × padrão na mesma linha',
+          `Padrão ${formatValue(g.bar, 0.001)} bar; manômetro indica ${formatValue(g.reading, d.props.res)} bar (erro ${formatValue(g.reading - g.bar, 0.001)} bar).`,
+          '',
+        ),
+      );
+  }
+
+  /* ── Multímetro sob teste ── */
+  for (const d of devs('dmm')) {
+    const isV = d.props.mode === 'V';
+    const p = `${d.id}:${isV ? 'v' : 'ma'}`;
+    const n = `${d.id}:com`;
+    const P = cap(p);
+    const M = cap(n);
+    const envol = [p, n, ...[...P, ...M].map(C)];
+    const r = ev.dmm[d.id];
+    const lp0 = r.loop;
+    if (!isV && (lp0?.limited || (r.real !== null && Math.abs(r.real) > 60))) {
+      out.push(
+        mk(
+          `${d.id}-short`,
+          'erro',
+          'Multímetro em mA ligado em paralelo com a fonte',
+          'Na escala de corrente o multímetro é quase um curto: em paralelo com a fonte, queima o fusível.',
+          'Corrente se mede EM SÉRIE: Saída mA PASSIVO → mA (vermelho) no borne 1 e COM (preto) no borne 2 da SAÍDA.',
+          [C('out1'), C('out2')],
+          [p, n],
+        ),
+      );
+      continue;
+    }
+    if (!P.length && !M.length) continue;
+    if (isV) {
+      if (ins(P).length || ins(M).length) {
+        out.push(
+          mk(
+            `${d.id}-in`,
+            'aviso',
+            'Multímetro na ENTRADA do CAPPO',
+            'Para aferir o multímetro, o CAPPO GERA o padrão pela SAÍDA.',
+            'V (vermelho) no borne 2 e COM (preto) no borne 3 da SAÍDA; Saída › Tensão.',
+            [C('out2'), C('out3')],
+            envol,
+          ),
+        );
+        continue;
+      }
+      if (has(P, 'out3') && has(M, 'out2')) {
+        out.push(
+          mk(
+            `${d.id}-inv`,
+            'aviso',
+            'Multímetro com polaridade invertida',
+            'O V está no borne 3 (−) e o COM no borne 2 (+): a leitura fica negativa.',
+            'V (vermelho) no borne 2 e COM (preto) no borne 3 da SAÍDA.',
+            [C('out2'), C('out3')],
+            envol,
+          ),
+        );
+        continue;
+      }
+      if (!(has(P, 'out2') && has(M, 'out3'))) {
+        out.push(
+          mk(
+            `${d.id}-bad`,
+            'info',
+            'Multímetro: confira os bornes',
+            'A tensão da SAÍDA sai entre os bornes 2 (+) e 3 (−).',
+            'V (vermelho) no borne 2 e COM (preto) no borne 3 da SAÍDA.',
+            [C('out2'), C('out3')],
+            envol,
+          ),
+        );
+        continue;
+      }
+      if (!on) continue;
+      if (eo.kind !== 'v' && eo.kind !== 'tc') {
+        out.push(
+          mk(
+            `${d.id}-cfg`,
+            'aviso',
+            'Saída não está em Tensão',
+            'O multímetro (modo V) está na SAÍDA, mas ela não gera tensão agora.',
+            'Saída › Tensão e digite o valor do ponto de teste.',
+            [],
+            envol,
+          ),
+        );
+        continue;
+      }
+      if (r.real !== null)
+        out.push(
+          mk(
+            `${d.id}-ok`,
+            'ok',
+            'Multímetro (V) ligado corretamente',
+            `Padrão ${formatValue(r.real, 0.0001)} V; multímetro indica ${formatValue(r.reading!, 0.001)} V.`,
+            '',
+          ),
+        );
+      continue;
+    }
+    // modo mA: em série
+    const lp = r.loop;
+    if (lp?.blockedBy) {
+      out.push(
+        mk(
+          `${d.id}-inv`,
+          'erro',
+          'Multímetro (mA) invertido',
+          'A corrente entra pelo COM: a fonte do CAPPO só regula no sentido certo.',
+          'mA (vermelho) no borne 1 e COM (preto) no borne 2 da SAÍDA (Saída › Corrente › PASSIVO).',
+          [C('out1'), C('out2')],
+          envol,
+        ),
+      );
+      continue;
+    }
+    if (!on) continue;
+    if (eo.kind !== 'ma') {
+      out.push(
+        mk(
+          `${d.id}-cfg`,
+          'aviso',
+          'Saída não está em Corrente',
+          'O multímetro (mA) está ligado, mas a SAÍDA não gera corrente.',
+          'Saída › Corrente › PASSIVO e digite o valor (ex.: 4, 12, 20 mA).',
+          [],
+          envol,
+        ),
+      );
+      continue;
+    }
+    if (r.real !== null && r.real > 0.1)
+      out.push(
+        mk(
+          `${d.id}-ok`,
+          'ok',
+          'Multímetro (mA) em série com a Saída',
+          `Padrão ${formatValue(r.real, 0.001)} mA; multímetro indica ${formatValue(r.reading!, 0.01)} mA.`,
+          '',
+        ),
+      );
+  }
+
+  /* ── Conversor I/P ── */
+  for (const d of devs('ipConv')) {
+    const p = `${d.id}:+`;
+    const n = `${d.id}:-`;
+    const P = cap(p);
+    const M = cap(n);
+    const envol = [p, n, ...[...P, ...M].map(C)];
+    const ip = ev.ipConv[d.id];
+    if (!P.length && !M.length) continue;
+    if (ip.loop.blockedBy) {
+      out.push(
+        mk(
+          `${d.id}-inv`,
+          'erro',
+          'Conversor I/P invertido',
+          'A corrente precisa entrar pelo + do conversor.',
+          'Saída › Corrente › PASSIVO: + do I/P no borne 1 e − no borne 2 da SAÍDA.',
+          [C('out1'), C('out2')],
+          envol,
+        ),
+      );
+      continue;
+    }
+    if (ins(P).length || ins(M).length) {
+      out.push(
+        mk(
+          `${d.id}-in`,
+          'aviso',
+          'Conversor I/P na ENTRADA',
+          'O I/P recebe corrente: quem gera os 4–20 mA é a SAÍDA do CAPPO.',
+          '+ do I/P no borne 1 e − no borne 2 da SAÍDA; Saída › Corrente › PASSIVO.',
+          [C('out1'), C('out2')],
+          envol,
+        ),
+      );
+      continue;
+    }
+    if (!on) continue;
+    if (eo.kind !== 'ma') {
+      out.push(
+        mk(
+          `${d.id}-cfg`,
+          'aviso',
+          'Saída não está em Corrente',
+          'O conversor I/P precisa de 4–20 mA.',
+          'Saída › Corrente › PASSIVO.',
+          [],
+          envol,
+        ),
+      );
+      continue;
+    }
+    if (ip.mA > 3.8) {
+      const hosed = bench.wires.some((w) => w.a === `${d.id}:p` || w.b === `${d.id}:p`);
+      out.push(
+        mk(
+          `${d.id}-ok`,
+          hosed ? 'ok' : 'info',
+          hosed ? 'Conversor I/P recebendo sinal' : 'I/P sem mangueira na saída',
+          `${formatValue(ip.mA, 0.001)} mA → ${formatValue(ip.bar, 0.001)} bar (${formatValue(ip.bar * 14.5038, 0.01)} psi).`,
+          hosed ? '' : 'Ligue a saída de ar do I/P no módulo CP (2 bar) para medir a pressão gerada.',
+          [],
+          hosed ? [] : [`${d.id}:p`],
+        ),
+      );
+    }
+  }
+
   /* ── Módulos CP ── */
   for (const d of devs('cpModule')) {
     const c = ev.cp[d.id];
@@ -1200,19 +1688,34 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
     );
   if (
     on &&
-    (inp.fn === 'probe' || inp.fn === 'probeAux' || o.fn === 'probeAux') &&
-    (ev.ch1.note === 'PROBE' || ev.ch2?.note === 'PROBE')
+    (inp.fn === 'probeAux' || o.fn === 'probeAux') &&
+    (ev.ch1.note === 'PROBE AUX' || ev.ch2?.note === 'PROBE AUX')
   )
     out.push(
       mk(
         'noprobe',
         'aviso',
-        'Smart Probe não conectada',
-        'A função Probe precisa da sonda no conector do topo.',
+        'Smart Probe não conectada (PROBE AUX)',
+        'A função PROBE AUX lê a Smart Probe pelo conector do topo do CAPPO.',
         'Ligue o plugue da Smart Probe no topo do CAPPO.',
         [C('sp')],
       ),
     );
+  if (on && inp.fn === 'probe' && ev.ch1.status === 'open') {
+    const cfg = s.config.probes[inp.probe - 1];
+    out.push(
+      mk(
+        'probe-open',
+        'aviso',
+        `PROBE ${inp.probe} sem sensor nos bornes`,
+        `PROBE ${inp.probe} está configurado como ${cfg.type === 'Pt100' ? 'Pt 100 IEC (sempre 4 fios)' : cfg.type}; o sensor padrão vai nos bornes da ENTRADA.`,
+        cfg.type === 'Pt100'
+          ? 'Vermelhos nos bornes 1 e 2; brancos nos bornes 3 e 4 da ENTRADA.'
+          : '+ (preto) no borne 2 e − (vermelho) no borne 3 da ENTRADA.',
+        cfg.type === 'Pt100' ? [C('in1'), C('in2'), C('in3'), C('in4')] : [C('in2'), C('in3')],
+      ),
+    );
+  }
 
   /* ── Jumpers entre ENTRADA e SAÍDA ── */
   for (const w of bench.wires) {
