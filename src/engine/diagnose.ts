@@ -8,7 +8,7 @@ import { effectiveOutput, V_RANGES } from './cappo';
 import type { Evaluation } from './evaluate';
 import { formatValue } from './format';
 import { type ProbeKind, sameCoefs } from './probe';
-import { TC_COLORS } from './thermocouple';
+import { negNote, TC_COLORS } from './thermocouple';
 import type { Bench, CappoState, Device, DeviceOf, Diagnostic, Nivel, Terminal, TerminalRef } from './types';
 
 const ORDER: Record<Nivel, number> = { erro: 0, aviso: 1, info: 2, ok: 3 };
@@ -163,7 +163,7 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
           'erro',
           `${tag} em curto`,
           'Os dois fios do termopar estão no mesmo nó: a FEM vai a zero.',
-          `Separe: + (${col.name}) no borne 2 e − (vermelho) no borne 3 da ENTRADA.`,
+          `Separe: + (${col.name}) no borne 2 e − (${col.negName}) no borne 3 da ENTRADA.`,
           [C('in2'), C('in3')],
           envol,
         ),
@@ -177,7 +177,7 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
           'erro',
           'Termopar ligado na SAÍDA',
           'Sensor deve ir na ENTRADA. A SAÍDA gera sinal, não mede.',
-          `Passe o + (${col.name}) para o borne 2 e o − (vermelho) para o borne 3 da ENTRADA.`,
+          `Passe o + (${col.name}) para o borne 2 e o − (${col.negName}) para o borne 3 da ENTRADA.`,
           [C('in2'), C('in3')],
           envol,
         ),
@@ -191,8 +191,8 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
           `${d.id}-inv`,
           'erro',
           'Termopar invertido',
-          'O + está no borne 3 e o − no borne 2. Na ANSI o vermelho é o negativo.',
-          `Vermelho (−) no borne 3; ${col.name} (+) no borne 2 da ENTRADA.`,
+          `O + está no borne 3 e o − no borne 2. ${negNote()}`,
+          `${col.negName[0].toUpperCase() + col.negName.slice(1)} (−) no borne 3; ${col.name} (+) no borne 2 da ENTRADA.`,
           [C('in2'), C('in3')],
           envol,
         ),
@@ -205,8 +205,8 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
           `${d.id}-neg`,
           'erro',
           'Negativo do termopar no borne errado',
-          `O fio vermelho (−) está no ${B(M.find((x) => x === 'in1' || x === 'in4')!)}. Na ANSI o vermelho é o negativo.`,
-          'Ligue o − (vermelho) no borne 3 da ENTRADA.',
+          `O fio ${col.negName} (−) está no ${B(M.find((x) => x === 'in1' || x === 'in4')!)}. ${negNote()}`,
+          `Ligue o − (${col.negName}) no borne 3 da ENTRADA.`,
           [C('in3')],
           envol,
         ),
@@ -234,7 +234,7 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
           'info',
           `${tag}: falta um fio`,
           'Só um dos fios está no CAPPO.',
-          `+ (${col.name}) no borne 2 e − (vermelho) no borne 3 da ENTRADA.`,
+          `+ (${col.name}) no borne 2 e − (${col.negName}) no borne 3 da ENTRADA.`,
           [C('in2'), C('in3')],
           envol,
         ),

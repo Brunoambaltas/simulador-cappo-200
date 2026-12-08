@@ -269,8 +269,9 @@ function Help() {
       </ul>
       <h2>Norma dos sensores</h2>
       <p>
-        Termopares ANSI MC96.1: o negativo é sempre <b style={{ color: '#d32020' }}>vermelho</b>. RTD ASTM
-        E1137 (α 0,00385): vermelhos = lado A, brancos = lado B. No CAPPO use a curva Pt100 IEC (mesma α).
+        Termopares ANSI MC96.1: o negativo é sempre <b style={{ color: '#d32020' }}>vermelho</b> (R e S: +
+        preto, capa verde). RTD ASTM E1137 (α 0,00385): vermelhos = lado A, brancos = lado B. No CAPPO use a
+        curva Pt100 IEC (mesma α).
       </p>
       <p className="disclaimer">
         Simulador didático baseado no manual do CAPPO 200; não substitui o manual nem a calibração real.

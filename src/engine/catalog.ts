@@ -83,17 +83,25 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   },
   tc: {
     type: 'tc',
-    name: 'Termopar (ANSI)',
-    short: 'Sensor termopar (ANSI)',
+    name: 'Termopar',
+    short: 'Sensor termopar',
     category: 'Sensores',
     w: 170,
     h: 165,
     defaults: () => ({ tcType: 'K', inOven: true }),
     terminals: (p) => [
       t('+', '+', 'eletrico', 55, 165, TC_COLORS[p.tcType].pos, `Fio positivo (${TC_COLORS[p.tcType].name})`),
-      t('-', '−', 'eletrico', 115, 165, RED, 'Fio negativo (vermelho, ANSI)'),
+      t(
+        '-',
+        '−',
+        'eletrico',
+        115,
+        165,
+        TC_COLORS[p.tcType].neg,
+        `Fio negativo (${TC_COLORS[p.tcType].negName}, ${TC_COLORS[p.tcType].norma})`,
+      ),
     ],
-    description: 'Termopar com cores ANSI MC96.1: o negativo é sempre vermelho.',
+    description: 'Cores ANSI MC96.1: o negativo é sempre vermelho (R e S: + preto, capa verde).',
   },
   rtd: {
     type: 'rtd',
@@ -135,12 +143,13 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   },
   smartProbe: {
     type: 'smartProbe',
-    name: 'Smart Probe (Probe AUX, Pt100 de referência)',
+    name: 'Smart Probe (Probe AUX: Pt100, TC R ou TC S)',
     short: 'Smart Probe (Probe AUX)',
     category: 'Sensores',
     w: 200,
     h: 150,
     defaults: () => ({
+      kind: 'Pt100',
       coefs: { A: 3.9083e-3, B: -5.775e-7, C: -4.183e-12, R0: 100.012 },
       inOven: true,
       tag: 'SP-001',
@@ -149,7 +158,7 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
       t('plug', 'Plugue', 'plugSmartProbe', 85, 150, PLUG, 'Plugue da Smart Probe (vai no topo do CAPPO)'),
     ],
     description:
-      'Probe auxiliar Ecil: já traz a própria curva gravada. Plugue no conector do topo; Entrada › Probe AUX.',
+      'Probe auxiliar Ecil (Pt100, termopar R ou S) com a curva de calibração gravada. Plugue no topo; Entrada › PROBE AUX.',
   },
   txTemp: {
     type: 'txTemp',
@@ -351,7 +360,15 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
               TC_COLORS[probeTcType(p.kind)].pos,
               'Fio positivo (preto, ANSI R/S)',
             ),
-            t('-', '−', 'eletrico', 165, 205, RED, 'Fio negativo (vermelho, ANSI)'),
+            t(
+              '-',
+              '−',
+              'eletrico',
+              165,
+              205,
+              TC_COLORS[probeTcType(p.kind)].neg,
+              'Fio negativo (vermelho, ANSI)',
+            ),
           ],
     internal: (p) =>
       p.kind === 'Pt100'

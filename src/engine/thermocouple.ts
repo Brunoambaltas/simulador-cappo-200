@@ -376,16 +376,47 @@ export function tcTemp(type: TcType, mv: number): number {
 }
 
 /** Cores ANSI MC96.1: negativo sempre vermelho. */
-export const TC_COLORS: Record<TcType, { pos: string; neg: string; jacket: string; name: string }> = {
-  J: { pos: '#f4f4f4', neg: '#d32020', jacket: '#1a1a1a', name: 'branco' },
-  K: { pos: '#f2c400', neg: '#d32020', jacket: '#f2c400', name: 'amarelo' },
-  T: { pos: '#1f5fd1', neg: '#d32020', jacket: '#1f5fd1', name: 'azul' },
-  E: { pos: '#7a2fa8', neg: '#d32020', jacket: '#7a2fa8', name: 'roxo' },
-  N: { pos: '#f07a10', neg: '#d32020', jacket: '#f07a10', name: 'laranja' },
-  R: { pos: '#1a1a1a', neg: '#d32020', jacket: '#1f8a3a', name: 'preto' },
-  S: { pos: '#1a1a1a', neg: '#d32020', jacket: '#1f8a3a', name: 'preto' },
-  B: { pos: '#8a8a8a', neg: '#d32020', jacket: '#8a8a8a', name: 'cinza' },
+/**
+ * Cores dos fios de termopar pela ANSI MC96.1: o negativo é sempre vermelho.
+ * R e S (cabo de compensação RX/SX): + preto, − vermelho, capa verde.
+ */
+export const TC_COLORS: Record<
+  TcType,
+  { pos: string; neg: string; jacket: string; name: string; negName: string; norma: string }
+> = {
+  J: {
+    pos: '#f4f4f4',
+    neg: '#d32020',
+    jacket: '#1a1a1a',
+    name: 'branco',
+    negName: 'vermelho',
+    norma: 'ANSI',
+  },
+  K: {
+    pos: '#f2c400',
+    neg: '#d32020',
+    jacket: '#f2c400',
+    name: 'amarelo',
+    negName: 'vermelho',
+    norma: 'ANSI',
+  },
+  T: { pos: '#1f5fd1', neg: '#d32020', jacket: '#1f5fd1', name: 'azul', negName: 'vermelho', norma: 'ANSI' },
+  E: { pos: '#7a2fa8', neg: '#d32020', jacket: '#7a2fa8', name: 'roxo', negName: 'vermelho', norma: 'ANSI' },
+  N: {
+    pos: '#f07a10',
+    neg: '#d32020',
+    jacket: '#f07a10',
+    name: 'laranja',
+    negName: 'vermelho',
+    norma: 'ANSI',
+  },
+  R: { pos: '#1a1a1a', neg: '#d32020', jacket: '#1f8a3a', name: 'preto', negName: 'vermelho', norma: 'ANSI' },
+  S: { pos: '#1a1a1a', neg: '#d32020', jacket: '#1f8a3a', name: 'preto', negName: 'vermelho', norma: 'ANSI' },
+  B: { pos: '#8a8a8a', neg: '#d32020', jacket: '#8a8a8a', name: 'cinza', negName: 'vermelho', norma: 'ANSI' },
 };
+
+/** Frase curta sobre qual fio é o negativo (ANSI MC96.1). */
+export const negNote = () => 'Na ANSI o vermelho é o negativo.';
 
 /** Apenas o polinômio inverso oficial (sem refinamento) — exposto para teste. */
 export function tcTempInversePoly(type: TcType, mv: number): number {

@@ -72,7 +72,7 @@ const FN_PT: Record<string, [string, string]> = {
   switch: ['SWITCH TESTE', 'SWITCH TEST'],
 };
 
-function inLabels(s: CappoState): [string, string] {
+function inLabels(s: CappoState, aux: string): [string, string] {
   const i = s.input;
   const L = s.config.lang === 'PT' ? 0 : 1;
   const tu = s.config.tempUnit;
@@ -105,7 +105,7 @@ function inLabels(s: CappoState): [string, string] {
       ];
     }
     case 'probeAux':
-      return [name, 'Pt 100'];
+      return [name, aux];
     case 'leak':
     case 'pressure':
       return [`${name} ${i.cp}`, s.config.pressUnit];
@@ -116,7 +116,7 @@ function inLabels(s: CappoState): [string, string] {
   }
 }
 
-function outLabels(s: CappoState): [string, string] {
+function outLabels(s: CappoState, aux: string): [string, string] {
   const o = s.output;
   const L = s.config.lang === 'PT' ? 0 : 1;
   const name = o.fn ? FN_PT[o.fn][L] : tr('noFn', s.config.lang);
@@ -138,7 +138,7 @@ function outLabels(s: CappoState): [string, string] {
     case 'pressure':
       return [`${name} ${o.cp}`, s.config.pressUnit];
     case 'probeAux':
-      return [name, 'Pt 100'];
+      return [name, aux];
     case 'autoramp':
       return [name, RAMP_PHASE_LABEL[s.rt.ramp.phase][L]];
     default:
@@ -192,8 +192,13 @@ export function Home() {
   const [panel, setPanel] = useState(false);
   const cfg = s.config;
   const hc = cfg.colors.header;
-  const [i1, i2] = inLabels(s);
-  const [o1, o2] = outLabels(s);
+  // tipo da Smart Probe encaixada no topo (PROBE AUX): Pt 100, TC R ou TC S
+  const spRef = ev.nets.plug.get('cappo:sp');
+  const spDev = spRef ? bench.devices.find((d) => d.id === spRef.split(':')[0]) : undefined;
+  const aux =
+    spDev?.type === 'smartProbe' ? (spDev.props.kind === 'Pt100' ? 'Pt 100' : spDev.props.kind) : '';
+  const [i1, i2] = inLabels(s, aux);
+  const [o1, o2] = outLabels(s, aux);
   const second = outIsSecondInput(s.output.fn);
   const spec = outputSpec(s.output, cfg);
   const charging = isCharging(bench, ev);

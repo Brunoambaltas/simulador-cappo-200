@@ -259,7 +259,7 @@ function ProbeAux() {
   const sp = d?.type === 'smartProbe' ? d : undefined;
   const rows: Row[] = sp
     ? [
-        { label: 'TIPO', value: 'Pt 100 (curva gravada na probe)' },
+        { label: 'TIPO', value: sp.props.kind === 'Pt100' ? 'Pt 100 IEC' : sp.props.kind },
         {
           label: 'TAG',
           value: sp.props.tag,

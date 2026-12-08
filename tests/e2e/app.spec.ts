@@ -58,7 +58,7 @@ test('negativo do termopar no borne 4: alerta, Desfazer remove o cabo e pisca o 
   page,
 }) => {
   await fresh(page);
-  await page.getByRole('button', { name: 'Adicionar Termopar (ANSI)' }).click();
+  await page.getByRole('button', { name: 'Adicionar Termopar' }).click();
   await page.getByRole('button', { name: 'Fio negativo (vermelho, ANSI)' }).click();
   await page.locator('[data-ref="cappo:in4"]').click();
   const dlg = page.getByRole('alertdialog');

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultCappo } from './cappo';
 import { C, makeDevice } from './catalog';
 import { certificateCoefs } from './probe';
+import { TC_COLORS } from './thermocouple';
 import { alertFor, diagnose } from './diagnose';
 import { evaluate } from './evaluate';
 import { SCENARIOS, cappoDevice } from './scenarios';
@@ -225,6 +226,25 @@ describe('novos equipamentos', () => {
         },
       };
       expect(evaluate(b, c).ch1.base).toBeCloseTo(1000, 3);
+    }
+  });
+});
+
+describe('Smart Probe (PROBE AUX) e cores ANSI', () => {
+  it('PROBE AUX lê Smart Probe Pt100, TC R e TC S (curva gravada)', () => {
+    const r = SCENARIOS.find((x) => x.id === 's11')!.build('full', defaultCappo());
+    for (const kind of ['Pt100', 'TC R', 'TC S'] as const) {
+      const b = setProps(setProps(r.bench, 'smartProbe', { kind }), 'oven', { temp: 150 });
+      const ev = evaluate(b, r.cappo);
+      expect(ev.ch2?.status).toBe('ok');
+      expect(ev.ch2?.base).toBeCloseTo(150, 6);
+    }
+  });
+  it('termopares R e S seguem a ANSI: + preto, − vermelho', () => {
+    for (const t of ['R', 'S'] as const) {
+      expect(TC_COLORS[t].name).toBe('preto');
+      expect(TC_COLORS[t].negName).toBe('vermelho');
+      expect(TC_COLORS[t].neg).toBe('#d32020');
     }
   });
 });

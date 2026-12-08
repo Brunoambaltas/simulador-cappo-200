@@ -132,7 +132,7 @@ function Tc({ d }: { d: DeviceOf<'tc'> }) {
       <div className="row">
         <TcSelect value={d.props.tcType} onChange={(t) => set({ tcType: t })} />
         <span
-          title="Capa externa ANSI"
+          title={`Capa externa (${col.norma})`}
           style={{
             width: 46,
             height: 14,
@@ -144,7 +144,7 @@ function Tc({ d }: { d: DeviceOf<'tc'> }) {
       </div>
       <InOven value={d.props.inOven} onChange={(v) => set({ inOven: v })} />
       <div style={{ fontSize: 11 }}>
-        + {col.name} · − <b style={{ color: '#d32020' }}>vermelho</b> (ANSI)
+        + {col.name} · − <b style={{ color: '#d32020' }}>{col.negName}</b> ({col.norma})
         <br />
         {br(T, 1)} °C → {br(emf, 3)} mV
       </div>
@@ -154,7 +154,7 @@ function Tc({ d }: { d: DeviceOf<'tc'> }) {
         style={{ position: 'absolute', left: 0, bottom: 0, pointerEvents: 'none' }}
       >
         <path d="M85,0 C85,14 55,10 55,30" stroke={col.pos} strokeWidth="5" fill="none" />
-        <path d="M85,0 C85,14 115,10 115,30" stroke="#d32020" strokeWidth="5" fill="none" />
+        <path d="M85,0 C85,14 115,10 115,30" stroke={col.neg} strokeWidth="5" fill="none" />
       </svg>
     </div>
   );
@@ -235,9 +235,20 @@ function SmartProbe({ d }: { d: DeviceOf<'smartProbe'> }) {
   const ev = useApp((s) => s.ev);
   return (
     <div className="dev-body" {...stop}>
-      <InOven value={d.props.inOven} onChange={(v) => set({ inOven: v })} />
+      <div className="row">
+        <select
+          value={d.props.kind}
+          aria-label="Tipo da Smart Probe"
+          onChange={(e) => set({ kind: e.target.value as ProbeKind })}
+        >
+          <option value="Pt100">Pt100 IEC</option>
+          <option value="TC R">Termopar R</option>
+          <option value="TC S">Termopar S</option>
+        </select>
+        <InOven value={d.props.inOven} onChange={(v) => set({ inOven: v })} />
+      </div>
       <div style={{ fontSize: 11 }}>
-        TAG {d.props.tag} · Pt100 · R0 = {br(d.props.coefs.R0, 3)} Ω
+        TAG {d.props.tag} · curva de calibração gravada
         <br />
         {br(ev.sensorTemp(d.id), 2)} °C
       </div>
