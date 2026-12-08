@@ -285,3 +285,39 @@ test('indicador TC K pela SAÍDA: borne coberto por cabo ainda recebe o toque e 
   await expect(page.getByTestId('assistente')).toContainText('Indicador recebendo simulação');
   expect(errs).toEqual([]);
 });
+
+test('indicador Pt100 pela SAÍDA (3 → 1): liga nas duas ordens e acompanha 0/100/200 °C', async ({
+  page,
+}) => {
+  const errs = watchErrors(page);
+  for (const order of [
+    ['i+', 'out3', 'i-', 'out1'],
+    ['i-', 'out1', 'i+', 'out3'],
+  ]) {
+    await fresh(page);
+    await page.getByRole('tab', { name: 'Cenários' }).click();
+    await page
+      .locator('.scen', { hasText: 'Testar indicador' })
+      .getByRole('button', { name: 'Só equipamentos' })
+      .click();
+    for (let i = 0; i < 4; i += 2) {
+      await page.locator(`[data-ref="ti1:${order[i]}"]`).click();
+      await page.locator(`[data-ref="cappo:${order[i + 1]}"]`).click({ force: true });
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    }
+    await expect(page.locator('[data-wire]')).toHaveCount(2);
+    await powerOn(page);
+    await screen(page).locator('.s-foot').getByRole('button', { name: 'SAÍDA' }).click();
+    await screen(page).locator('[data-icon="out:rtd"]').click();
+    const lcd = page.locator('.dev').filter({ hasText: 'Indicador' }).locator('.lcd');
+    for (const v of ['0', '100', '200']) {
+      await page.getByTestId('ch2').click();
+      await screen(page).getByRole('button', { name: 'C', exact: true }).click();
+      for (const k of v) await screen(page).getByRole('button', { name: k, exact: true }).click();
+      await screen(page).getByRole('button', { name: 'Confirmar (E)' }).click();
+      await expect(lcd).toContainText(`${v},0`);
+    }
+    await expect(page.getByTestId('assistente')).toContainText('Indicador recebendo simulação');
+  }
+  expect(errs).toEqual([]);
+});
