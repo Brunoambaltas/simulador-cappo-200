@@ -1,5 +1,6 @@
 import { SPECS, type DeviceSpec } from '../engine/catalog';
 import { SCENARIOS } from '../engine/scenarios';
+import { versionLabel } from '../remote';
 import type { DeviceType } from '../engine/types';
 import { isNarrow, useApp } from '../store/store';
 import { useState } from 'react';
@@ -273,6 +274,7 @@ function Help() {
         preto, capa verde). RTD ASTM E1137 (α 0,00385): vermelhos = lado A, brancos = lado B. No CAPPO use a
         curva Pt100 IEC (mesma α).
       </p>
+      <p className="disclaimer">{versionLabel()}</p>
       <p className="disclaimer">
         Simulador didático baseado no manual do CAPPO 200; não substitui o manual nem a calibração real.
       </p>
