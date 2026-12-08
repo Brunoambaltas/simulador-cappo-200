@@ -278,6 +278,44 @@ describe('ligações do Pt100 (manual, itens 6.x)', () => {
   });
 });
 
+describe('montagem fio a fio', () => {
+  it('nenhum cenário acusa ERRO enquanto os fios corretos ainda estão sendo ligados', () => {
+    const falsos: string[] = [];
+    for (const scn of SCENARIOS) {
+      const full = scn.build('full', defaultCappo());
+      for (const order of [full.bench.wires, [...full.bench.wires].reverse()])
+        for (let k = 1; k < order.length; k++) {
+          const bench = { ...full.bench, wires: order.slice(0, k) };
+          for (const d of diagnose(bench, full.cappo, evaluate(bench, full.cappo)))
+            if (d.nivel === 'erro') falsos.push(`${scn.id}: ${d.titulo}`);
+        }
+    }
+    expect(falsos).toEqual([]);
+  });
+  it('indicador TC K: 1º fio no borne 2 da SAÍDA = só "falta um fio"; com os 2 fios lê 200 °C', () => {
+    const c0 = defaultCappo();
+    const cappo = {
+      ...c0,
+      output: { ...c0.output, fn: 'tc' as const, tcType: 'K' as const, value: 200 },
+      rt: { ...c0.rt, power: 'on' as const },
+    };
+    const ind = makeDevice('indicator', 'ti1', 400, 0);
+    (ind.props as { input: string }).input = 'TC';
+    const bench: Bench = {
+      devices: [cappoDevice(), ind],
+      wires: [{ id: 'a', a: 'ti1:i+', b: C('out2'), kind: 'cabo' }],
+      ambient: 23,
+    };
+    let d = diagnose(bench, cappo, evaluate(bench, cappo));
+    expect(d.filter((x) => x.nivel === 'erro')).toEqual([]);
+    bench.wires.push({ id: 'b', a: 'ti1:i-', b: C('out3'), kind: 'cabo' });
+    const ev = evaluate(bench, cappo);
+    expect(ev.indicator.ti1.pv).toBeCloseTo(200, 6);
+    d = diagnose(bench, cappo, ev);
+    expect(d.some((x) => x.titulo === 'Indicador recebendo simulação')).toBe(true);
+  });
+});
+
 describe('alertas de ligação', () => {
   const base = (): { bench: Bench; cappo: CappoState } => {
     const c = defaultCappo();

@@ -257,3 +257,31 @@ test('Config › Probe no estilo do manual: TIPO TC S + RJ, salvar e ler o termo
   await expect(page.getByTestId('assistente')).toContainText('Coeficientes do PROBE 3');
   expect(errs).toEqual([]);
 });
+
+test('indicador TC K pela SAÍDA: borne coberto por cabo ainda recebe o toque e não há alerta falso', async ({
+  page,
+}) => {
+  const errs = watchErrors(page);
+  await fresh(page);
+  await page.getByRole('tab', { name: 'Cenários' }).click();
+  await page
+    .locator('.scen', { hasText: 'Testar indicador' })
+    .getByRole('button', { name: 'Só equipamentos' })
+    .click();
+  await page.getByRole('combobox', { name: 'Entrada do indicador' }).selectOption('TC');
+  await page.locator('[data-ref="ti1:i+"]').click();
+  await page.locator('[data-ref="cappo:out2"]').click({ force: true });
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await page.locator('[data-ref="ti1:i-"]').click();
+  // o 1º cabo passa por cima do borne 3: o toque deve ir para o borne
+  await page.locator('[data-ref="cappo:out3"]').click({ force: true });
+  await expect(page.locator('[data-wire]')).toHaveCount(2);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await powerOn(page);
+  await screen(page).locator('.s-foot').getByRole('button', { name: 'SAÍDA' }).click();
+  await screen(page).locator('[data-icon="out:tc"]').click();
+  await screen(page).getByRole('button', { name: 'TIPO K' }).click();
+  await screen(page).getByRole('button', { name: 'INTERNA' }).click();
+  await expect(page.getByTestId('assistente')).toContainText('Indicador recebendo simulação');
+  expect(errs).toEqual([]);
+});

@@ -121,6 +121,14 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
   const devOfNet = (ref: TerminalRef, type: Device['type']) =>
     nets.members(ref).some((r) => nets.devices.get(splitRef(r)[0])?.type === type);
   const anyWire = bench.wires.length > 0;
+  /** o equipamento ainda tem borne elétrico sem fio (ligação em andamento) */
+  const hasFree = (devId: string) =>
+    [...nets.terminals.values()].some(
+      (t) =>
+        t.deviceId === devId &&
+        t.kind === 'eletrico' &&
+        !bench.wires.some((w) => w.a === t.ref || w.b === t.ref),
+    );
   const devs = <K extends Device['type']>(t: K) =>
     bench.devices.filter((d): d is DeviceOf<K> => d.type === t);
   const unit = s.config.tempUnit;
@@ -343,6 +351,24 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
       );
       continue;
     }
+    if (!A.length || !Bs.length) {
+      out.push(
+        mk(
+          `${d.id}-half`,
+          'info',
+          `${tag}: faltam fios`,
+          A.length ? 'Falta ligar o lado B (branco).' : 'Falta ligar o lado A (vermelho).',
+          d.props.wires === 2
+            ? 'Vermelho no borne 2, branco no borne 3 e jumper 1-2 (Entrada em 3 FIOS).'
+            : d.props.wires === 3
+              ? 'Vermelhos nos bornes 1 e 2; branco no borne 3 da ENTRADA.'
+              : 'Vermelhos nos bornes 1 e 2; brancos nos bornes 3 e 4 da ENTRADA.',
+          [C('in1'), C('in2'), C('in3'), C('in4')],
+          envol,
+        ),
+      );
+      continue;
+    }
     const pair12 = (x: Side) => has(x, 'in1', 'in2');
     const pair34 = (x: Side) => has(x, 'in3', 'in4');
     if ((pair12(A) && pair12(Bs)) || (pair34(A) && pair34(Bs))) {
@@ -421,7 +447,7 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
       out.push(
         mk(
           `${d.id}-4w`,
-          'erro',
+          d.props.wires === 4 && hasFree(d.id) ? 'info' : 'erro',
           'Modo 4 fios sem o 4º fio',
           'O CAPPO está em 4 fios, mas o borne 4 está vazio.',
           d.props.wires === 3
@@ -437,7 +463,7 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
       out.push(
         mk(
           `${d.id}-3w`,
-          'erro',
+          hasFree(d.id) || d.props.wires === 2 ? 'info' : 'erro',
           'Falta o borne 1 (3 fios)',
           'A 3 fios os dois vermelhos vão nos bornes 1 e 2.',
           'Ligue o outro fio vermelho no borne 1 da ENTRADA.',
@@ -539,10 +565,15 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
         (has(A, 'in1') && has(A, 'in2') && has(Bs, 'in3') && has(Bs, 'in4')) ||
         (has(Bs, 'in1') && has(Bs, 'in2') && has(A, 'in3') && has(A, 'in4'));
       if (!ok4) {
+        const onlyIn = (x: Side, ok: string[]) => x.every((y) => ok.includes(y));
+        const partialOk =
+          hasFree(d.id) &&
+          ((onlyIn(A, ['in1', 'in2']) && onlyIn(Bs, ['in3', 'in4'])) ||
+            (onlyIn(A, ['in3', 'in4']) && onlyIn(Bs, ['in1', 'in2'])));
         out.push(
           mk(
             `${d.id}-4w`,
-            A.length && Bs.length ? 'erro' : 'info',
+            A.length && Bs.length && !partialOk ? 'erro' : 'info',
             A.length && Bs.length ? 'Probe Pt100 fora da ligação a 4 fios' : `${tag}: faltam fios`,
             'Manual, item 7.8: “a ligação do Probe Pt100 é feita sempre a 4 fios”.',
             como,
@@ -749,10 +780,12 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
         const supply = devs('supply24').find((sp) => nets.members(`${sp.id}:+`).includes(p));
         const minusOk = supply && has(cap(`${supply.id}:-`), 'in3');
         if (!minusOk) {
+          const freeMinus =
+            supply && !bench.wires.some((w) => w.a === `${supply.id}:-` || w.b === `${supply.id}:-`);
           out.push(
             mk(
               `${d.id}-act3`,
-              'erro',
+              freeMinus ? 'info' : 'erro',
               'Loop ativo incompleto',
               'No loop ativo a corrente volta pela fonte: falta o borne 3 na Fonte−.',
               'Ligue o borne 3 da ENTRADA no 0 V (−) da fonte.',
@@ -924,6 +957,20 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
         );
         continue;
       }
+      if ((!P.length || !M.length) && (has(P, 'out2') || has(M, 'out3'))) {
+        out.push(
+          mk(
+            `${d.id}-half`,
+            'info',
+            `Simulação de TC: falta um fio no ${tag}`,
+            'O fio ligado está no borne certo; falta o outro.',
+            'TC +: borne 2 da SAÍDA; TC −: borne 3 da SAÍDA.',
+            [C('out2'), C('out3')],
+            envol,
+          ),
+        );
+        continue;
+      }
       if (!(has(P, 'out2') && has(M, 'out3'))) {
         out.push(
           mk(
@@ -989,6 +1036,20 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
             'Excitação de RTD invertida',
             'A corrente de excitação deve ENTRAR no borne 3 e sair pelo 1.',
             'RTD A (vermelho) no borne 3 da SAÍDA; RTD B (branco) no borne 1.',
+            [C('out3'), C('out1')],
+            envol,
+          ),
+        );
+        continue;
+      }
+      if ((!P.length || !M.length) && (has(P, 'out3') || has(M, 'out1'))) {
+        out.push(
+          mk(
+            `${d.id}-half`,
+            'info',
+            `Simulação de RTD: falta um fio no ${tag}`,
+            'O fio ligado está no borne certo; falta o outro.',
+            'RTD A no borne 3; RTD B no borne 1 da SAÍDA.',
             [C('out3'), C('out1')],
             envol,
           ),
@@ -1276,6 +1337,20 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
       );
       continue;
     }
+    if ((!P.length || !M.length) && (has(P, 'in2') || has(M, 'in3'))) {
+      out.push(
+        mk(
+          `${d.id}-half`,
+          'info',
+          'Turbina: falta um fio',
+          'O fio ligado está no borne certo; falta o outro.',
+          'Pulso+ no borne 2 e Pulso− no borne 3 da ENTRADA.',
+          [C('in2'), C('in3')],
+          envol,
+        ),
+      );
+      continue;
+    }
     if (!(has(P, 'in2') && has(M, 'in3'))) {
       out.push(
         mk(
@@ -1327,6 +1402,20 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
           'erro',
           'Contato do pressostato na ENTRADA',
           'No Switch Teste o contato vai na SAÍDA; a ENTRADA fica para a pressão (CP).',
+          'C e NA nos bornes 2 e 3 da SAÍDA.',
+          [C('out2'), C('out3')],
+          envol,
+        ),
+      );
+      continue;
+    }
+    if ((!Cc.length || !NA.length) && (has(Cc, 'out2', 'out3') || has(NA, 'out2', 'out3'))) {
+      out.push(
+        mk(
+          `${d.id}-half`,
+          'info',
+          'Pressostato: falta um fio',
+          'O contato ligado está no borne certo; falta o outro.',
           'C e NA nos bornes 2 e 3 da SAÍDA.',
           [C('out2'), C('out3')],
           envol,

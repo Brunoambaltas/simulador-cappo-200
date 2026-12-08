@@ -156,6 +156,23 @@ export function Bench() {
     return m;
   }, [bench.devices]);
 
+  const clickTerminal = useApp((s) => s.clickTerminal);
+  /** Borne sob o ponteiro (raio de 16 px na tela): um cabo passando por cima não "rouba" o toque. */
+  const terminalNear = (clientX: number, clientY: number) => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return null;
+    const x = (clientX - r.left - view.x) / view.k;
+    const y = (clientY - r.top - view.y) / view.k;
+    const lim = 16 / view.k;
+    let best: string | null = null;
+    let bd = lim;
+    for (const t of terms.values()) {
+      const dd = Math.hypot(t.wx - x, t.wy - y);
+      if (dd < bd) ((bd = dd), (best = t.ref));
+    }
+    return best;
+  };
+
   /* Caixa da camada de cabos em coordenadas do mundo: um SVG de tamanho real com viewBox 1:1
      (em vez de um SVG 1×1 com overflow visível, que o Safari/WebKit desenha com escala errada). */
   const box = useMemo(() => {
@@ -391,7 +408,9 @@ export function Bench() {
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
-                    selectWire(isSel ? null : w.id);
+                    const t = terminalNear(e.clientX, e.clientY);
+                    if (t) clickTerminal(t);
+                    else selectWire(isSel ? null : w.id);
                   }}
                 />
               </g>
