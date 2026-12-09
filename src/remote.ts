@@ -227,3 +227,16 @@ export function versionLabel(): string {
   if (isRemoteInApp()) return `${v} — atualizada pela internet`;
   return v;
 }
+
+/* ── manual em PDF ── */
+const MANUAL = 'Manual_CAPPO_200.pdf';
+/**
+ * Link do manual. No app (Android) aponta para o arquivo no GitHub: o Android abre fora do app,
+ * no navegador, que baixa o PDF (o app não exibe PDF). Fora do app, o PDF publicado no site.
+ */
+export function manualUrl(): string {
+  if (isNative())
+    return `https://raw.githubusercontent.com/Brunoambaltas/simulador-cappo-200/main/manual/${MANUAL}`;
+  return `${REMOTE_URL || './'}${MANUAL}`;
+}
+export const manualInApp = () => isNative();

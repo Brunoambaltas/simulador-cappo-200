@@ -392,3 +392,14 @@ test('aviso de nova versão ao abrir: Mais tarde fecha; botão Verificar mostra 
   await expect(page.locator('.update-msg')).toContainText('(horário de Brasília)');
   expect(errs).toEqual([]);
 });
+
+test('Como usar tem o link Baixar manual do CAPPO 200 (PDF do site)', async ({ page }) => {
+  await page.goto(URL);
+  await page.getByRole('tab', { name: 'Como usar' }).click();
+  const a = page.getByRole('link', { name: /Baixar manual do CAPPO 200/ });
+  await expect(a).toBeVisible();
+  await expect(a).toHaveAttribute(
+    'href',
+    'https://brunoambaltas.github.io/simulador-cappo-200/Manual_CAPPO_200.pdf',
+  );
+});

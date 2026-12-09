@@ -1,6 +1,6 @@
 import { SPECS, type DeviceSpec } from '../engine/catalog';
 import { SCENARIOS } from '../engine/scenarios';
-import { checkForUpdate, versionLabel, type UpdateResult } from '../remote';
+import { checkForUpdate, manualInApp, manualUrl, versionLabel, type UpdateResult } from '../remote';
 import type { DeviceType } from '../engine/types';
 import { isNarrow, useApp } from '../store/store';
 import { useState } from 'react';
@@ -215,6 +215,17 @@ function Scen() {
 function Help() {
   return (
     <div className="help">
+      <a
+        className="manual-dl"
+        href={manualUrl()}
+        {...(manualInApp() ? {} : { target: '_blank', rel: 'noreferrer', download: 'Manual_CAPPO_200.pdf' })}
+      >
+        <span aria-hidden="true">⬇</span>
+        <span>
+          <b>Baixar manual do CAPPO 200</b>
+          <small>PDF, 7 MB · precisa de internet</small>
+        </span>
+      </a>
       <h2>Ligar o CAPPO</h2>
       <p>
         Toque no botão ON/OFF (embaixo, à esquerda, com LED). Na tela de abertura, toque em qualquer lugar.
@@ -258,6 +269,9 @@ function Help() {
       </p>
       <h2>Novidades desta versão</h2>
       <ul>
+        <li>
+          <b>Baixar manual do CAPPO 200</b> (PDF) no topo de Como usar.
+        </li>
         <li>
           <b>Aviso de nova versão</b> ao abrir, com “Atualizar agora” ou “Mais tarde”; e o botão{' '}
           <b>Verificar atualização</b> (final desta página) com a data e hora (Brasília) da última

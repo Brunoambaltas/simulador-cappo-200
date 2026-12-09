@@ -1648,3 +1648,26 @@ select:focus-visible,
   font-size: 13px;
   color: #555;
 }
+
+.manual-dl {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 4px 0 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--tema);
+  color: #fff;
+  text-decoration: none;
+}
+.manual-dl > span:first-child {
+  font-size: 22px;
+}
+.manual-dl b {
+  display: block;
+  font-size: 15px;
+}
+.manual-dl small {
+  opacity: 0.85;
+  font-size: 12.5px;
+}
