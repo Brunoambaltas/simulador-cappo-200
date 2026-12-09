@@ -61,7 +61,7 @@ export interface DevicePropsMap {
   smartProbe: { kind: ProbeKind; coefs: CvdCoefs; inOven: boolean; tag: string };
   txTemp: { input: SensorInput; tcType: TcType; lo: number; hi: number; zeroErr: number; spanErr: number };
   txPress: { lo: number; hi: number; zeroErr: number; spanErr: number };
-  indicator: { input: SensorInput; tcType: TcType };
+  indicator: { input: SensorInput; tcType: TcType; wires: 2 | 3 };
   valve: { position: number };
   supply24: { on: boolean };
   turbine: { flow: number; kFactor: number };

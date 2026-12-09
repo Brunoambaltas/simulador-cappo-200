@@ -86,13 +86,13 @@ test('cenário 3 completo: ≈ 12,02 mA e Assistente sem erros', async ({ page }
   await expect(page.getByTestId('assistente').locator('[data-nivel="erro"]')).toHaveCount(0);
 });
 
-test('os 21 cenários montam sem erro no Assistente', async ({ page }) => {
+test('os 22 cenários montam sem erro no Assistente', async ({ page }) => {
   test.setTimeout(120_000);
   const errs = watchErrors(page);
   await fresh(page);
   await page.getByRole('tab', { name: 'Cenários' }).click();
-  await expect(page.locator('.scen')).toHaveCount(21);
-  for (let i = 0; i < 21; i++) {
+  await expect(page.locator('.scen')).toHaveCount(22);
+  for (let i = 0; i < 22; i++) {
     await page.locator('.scen').nth(i).getByRole('button', { name: 'Ligações + configurar CAPPO' }).click();
     await page.waitForTimeout(300);
     await expect(page.getByTestId('assistente').locator('[data-nivel="erro"]')).toHaveCount(0);
@@ -265,7 +265,7 @@ test('indicador TC K pela SAÍDA: borne coberto por cabo ainda recebe o toque e 
   await fresh(page);
   await page.getByRole('tab', { name: 'Cenários' }).click();
   await page
-    .locator('.scen', { hasText: 'Testar indicador' })
+    .locator('.scen', { hasText: '6. Testar indicador' })
     .getByRole('button', { name: 'Só equipamentos' })
     .click();
   await page.getByRole('combobox', { name: 'Entrada do indicador' }).selectOption('TC');
@@ -297,7 +297,7 @@ test('indicador Pt100 pela SAÍDA (3 → 1): liga nas duas ordens e acompanha 0/
     await fresh(page);
     await page.getByRole('tab', { name: 'Cenários' }).click();
     await page
-      .locator('.scen', { hasText: 'Testar indicador' })
+      .locator('.scen', { hasText: '6. Testar indicador' })
       .getByRole('button', { name: 'Só equipamentos' })
       .click();
     for (let i = 0; i < 4; i += 2) {
@@ -319,5 +319,43 @@ test('indicador Pt100 pela SAÍDA (3 → 1): liga nas duas ordens e acompanha 0/
     }
     await expect(page.getByTestId('assistente')).toContainText('Indicador recebendo simulação');
   }
+  expect(errs).toEqual([]);
+});
+
+test('indicador Pt100 a 3 fios: sem o 3º fio mostra OPEN; com os dois B no borne 1 lê 0/100/200 °C', async ({
+  page,
+}) => {
+  const errs = watchErrors(page);
+  await fresh(page);
+  await page.getByRole('tab', { name: 'Cenários' }).click();
+  await page
+    .locator('.scen', { hasText: '22. Testar indicador' })
+    .getByRole('button', { name: 'Só equipamentos' })
+    .click();
+  await powerOn(page);
+  await screen(page).locator('.s-foot').getByRole('button', { name: 'SAÍDA' }).click();
+  await screen(page).locator('[data-icon="out:rtd"]').click();
+  const lcd = page.locator('.dev').filter({ hasText: 'Indicador' }).locator('.lcd');
+  for (const [a, b] of [
+    ['i+', 'out3'],
+    ['i-', 'out1'],
+  ]) {
+    await page.locator(`[data-ref="ti1:${a}"]`).click();
+    await page.locator(`[data-ref="cappo:${b}"]`).click({ force: true });
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  }
+  await expect(lcd).toContainText('OPEN');
+  await expect(page.getByTestId('assistente')).toContainText('falta o 3º fio');
+  await page.locator('[data-ref="ti1:ib"]').click();
+  await page.locator('[data-ref="cappo:out1"]').click({ force: true });
+  await expect(page.locator('[data-wire]')).toHaveCount(3);
+  for (const v of ['0', '100', '200']) {
+    await page.getByTestId('ch2').click();
+    await screen(page).getByRole('button', { name: 'C', exact: true }).click();
+    for (const k of v) await screen(page).getByRole('button', { name: k, exact: true }).click();
+    await screen(page).getByRole('button', { name: 'Confirmar (E)' }).click();
+    await expect(lcd).toContainText(`${v},0`);
+  }
+  await expect(page.getByTestId('assistente')).toContainText('Indicador recebendo simulação');
   expect(errs).toEqual([]);
 });

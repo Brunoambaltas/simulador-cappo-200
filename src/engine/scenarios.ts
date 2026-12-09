@@ -485,6 +485,20 @@ export const SCENARIOS: Scenario[] = [
     () => [w('rd1:a', C('in1')), w('rd1:a', C('in2')), w('rd1:b', C('in3')), w('rd1:b', C('in4'))],
     (s) => withIn(s, { fn: 'ohm', ohmRange: 500, wires: 4 }),
   ),
+  scenario(
+    's22',
+    '22. Testar indicador Pt100 a 3 fios',
+    'A Saída simula Pt100 a 2 fios (bornes 3 e 1); os dois fios B do indicador vão juntos no borne 1.',
+    [
+      'No indicador escolha Pt100 e 3 fios.',
+      'RTD A (vermelho) no borne 3 da SAÍDA.',
+      'Os dois fios RTD B (brancos) no borne 1 da SAÍDA.',
+      'Saída › Termorresistência › Pt100 IEC; digite 0, 100 e 200 °C e confira o indicador.',
+    ],
+    () => [dev('indicator', 'ti1', 450, 300, { input: 'Pt100', wires: 3 })],
+    () => [w('ti1:i+', C('out3')), w('ti1:i-', C('out1')), w('ti1:ib', C('out1'))],
+    (s) => withOut(s, { fn: 'rtd', rtdCurve: 'Pt100 IEC', value: 100 }),
+  ),
 ];
 
 export { DEFAULT_OUT_VALUE };

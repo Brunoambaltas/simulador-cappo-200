@@ -312,6 +312,7 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
     input: 'TC' | 'Pt100',
     tcType: Parameters<typeof tcEmf>[0],
     exc: number,
+    threeWire = false,
   ) => {
     const p = N(`${devId}:i+`);
     const n = N(`${devId}:i-`);
@@ -320,6 +321,9 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
       if (v === null) return { pv: null as number | null, exc: 0 };
       return { pv: tcTemp(tcType, v * 1000 + tcEmf(tcType, amb)), exc: 0 };
     }
+    // 3 fios: os dois fios B precisam estar no mesmo ponto (o 3º fio compensa o cabo);
+    // sem ele o indicador acusa sensor aberto
+    if (threeWire && N(`${devId}:ib`) !== n) return { pv: null, exc };
     const r = resistanceBetween(els, N, p, n);
     if (r.ohms === null || r.ohms > 2000) return { pv: null, exc, reversed: r.reversed };
     return { pv: rtdTemperature('Pt100 IEC', r.ohms), exc, sim: !!r.sim };
@@ -409,7 +413,7 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
   }
   const indicator: Evaluation['indicator'] = {};
   for (const d of byType(bench, 'indicator')) {
-    const r = readSensor(d.id, d.props.input, d.props.tcType, EXC_IND);
+    const r = readSensor(d.id, d.props.input, d.props.tcType, EXC_IND, d.props.wires === 3);
     indicator[d.id] = { pv: r.pv, open: r.pv === null };
   }
 

@@ -363,6 +363,16 @@ function Indicator({ d }: { d: DeviceOf<'indicator'> }) {
           <option value="Pt100">Pt100</option>
         </select>
         {d.props.input === 'TC' && <TcSelect value={d.props.tcType} onChange={(t) => set({ tcType: t })} />}
+        {d.props.input === 'Pt100' && (
+          <select
+            value={d.props.wires}
+            aria-label="Ligação do Pt100 no indicador"
+            onChange={(e) => set({ wires: +e.target.value as 2 | 3 })}
+          >
+            <option value={2}>2 fios</option>
+            <option value={3}>3 fios</option>
+          </select>
+        )}
       </div>
     </div>
   );

@@ -907,10 +907,15 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
   for (const d of sensorDevs) {
     const ip = `${d.id}:i+`;
     const im = `${d.id}:i-`;
+    const ib = `${d.id}:ib`;
+    /* indicador Pt100 a 3 fios: dois fios B (o 3º compensa o cabo) */
+    const three = d.type === 'indicator' && d.props.input === 'Pt100' && d.props.wires === 3;
     const P = cap(ip);
-    const M = cap(im);
+    const B1 = cap(im);
+    const B2 = three ? cap(ib) : [];
+    const M = [...new Set([...B1, ...B2])];
     const tag = d.type === 'txTemp' ? 'transmissor' : 'indicador';
-    const envol = [ip, im, ...[...P, ...M].map(C)];
+    const envol = [ip, im, ...(three ? [ib] : []), ...[...P, ...M].map(C)];
     if (!P.length && !M.length) continue;
     if (ins(P).length || ins(M).length) {
       out.push(
@@ -1064,6 +1069,23 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
             'Bornes errados para simular RTD',
             'A simulação Ω/RTD é a 2 fios entre os bornes 3 e 1 da SAÍDA.',
             'RTD A no borne 3; RTD B no borne 1 da SAÍDA.',
+            [C('out3'), C('out1')],
+            envol,
+          ),
+        );
+        continue;
+      }
+      if (three && !(has(B1, 'out1') && has(B2, 'out1'))) {
+        const falta = !B1.length || !B2.length;
+        out.push(
+          mk(
+            `${d.id}-3w`,
+            falta ? 'info' : 'erro',
+            falta ? 'Pt100 a 3 fios: falta o 3º fio' : 'Pt100 a 3 fios: os dois fios B vão no borne 1',
+            falta
+              ? 'Sem o 3º fio o indicador acusa sensor aberto (OPEN).'
+              : 'A simulação do CAPPO é a 2 fios (bornes 3 e 1); o 3º fio só compensa o cabo e deve ficar junto do outro B.',
+            'RTD A (vermelho) no borne 3; os DOIS fios RTD B (brancos) no borne 1 da SAÍDA.',
             [C('out3'), C('out1')],
             envol,
           ),

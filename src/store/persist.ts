@@ -20,6 +20,7 @@ export function load(): Saved | null {
     if (s.output?.rtdCurve) s.output.rtdCurve = 'Pt100 IEC';
     for (const d of s.bench.devices) {
       if (d.type === 'rtd') d.props.element = 'Pt100';
+      if (d.type === 'indicator' && d.props.wires !== 3) d.props.wires = 2;
       if (d.type === 'smartProbe') {
         if (typeof d.props.tag !== 'string') d.props.tag = 'SP-001';
         if (!['Pt100', 'TC R', 'TC S'].includes(d.props.kind)) d.props.kind = 'Pt100';

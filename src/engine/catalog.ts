@@ -214,28 +214,32 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     category: 'Transmissores e campo',
     w: 190,
     h: 130,
-    defaults: () => ({ input: 'Pt100', tcType: 'K' }),
-    terminals: (p) => [
-      t(
-        'i+',
-        p.input === 'TC' ? 'TC +' : 'RTD A',
-        'eletrico',
-        65,
-        130,
-        p.input === 'TC' ? TC_COLORS[p.tcType].pos : RED,
-        p.input === 'TC' ? `Entrada TC + (fio ${TC_COLORS[p.tcType].name})` : 'Entrada RTD A (fio vermelho)',
-      ),
-      t(
-        'i-',
-        p.input === 'TC' ? 'TC −' : 'RTD B',
-        'eletrico',
-        125,
-        130,
-        p.input === 'TC' ? TC_COLORS[p.tcType].neg : WHITE,
-        p.input === 'TC' ? 'Entrada TC − (fio vermelho)' : 'Entrada RTD B (fio branco)',
-      ),
-    ],
-    description: 'Indicador alimentado pela rede; entrada TC ou Pt100 a 2 fios.',
+    defaults: () => ({ input: 'Pt100', tcType: 'K', wires: 2 }),
+    terminals: (p) =>
+      p.input === 'TC'
+        ? [
+            t(
+              'i+',
+              'TC +',
+              'eletrico',
+              65,
+              130,
+              TC_COLORS[p.tcType].pos,
+              `Entrada TC + (fio ${TC_COLORS[p.tcType].name})`,
+            ),
+            t('i-', 'TC −', 'eletrico', 125, 130, TC_COLORS[p.tcType].neg, 'Entrada TC − (fio vermelho)'),
+          ]
+        : p.wires === 3
+          ? [
+              t('i+', 'RTD A', 'eletrico', 45, 130, RED, 'Entrada RTD A (fio vermelho)'),
+              t('i-', 'RTD B', 'eletrico', 95, 130, WHITE, 'Entrada RTD B (fio branco)'),
+              t('ib', 'RTD B', 'eletrico', 145, 130, WHITE, 'Entrada RTD B, 3º fio (fio branco)'),
+            ]
+          : [
+              t('i+', 'RTD A', 'eletrico', 65, 130, RED, 'Entrada RTD A (fio vermelho)'),
+              t('i-', 'RTD B', 'eletrico', 125, 130, WHITE, 'Entrada RTD B (fio branco)'),
+            ],
+    description: 'Indicador alimentado pela rede; entrada TC ou Pt100 a 2 ou 3 fios.',
   },
   valve: {
     type: 'valve',

@@ -29,7 +29,8 @@ describe('cenários guiados — "Ligações + configurar CAPPO"', () => {
       const errs = diags.filter((d) => d.nivel === 'erro');
       expect(errs.map((e) => e.titulo)).toEqual([]);
       expect(diags.filter((d) => d.nivel === 'aviso').map((e) => e.titulo)).toEqual([]);
-      if (['s6', 's7', 's14', 's15'].includes(sc.id)) expect(diags.some((d) => d.nivel === 'ok')).toBe(true);
+      if (['s6', 's7', 's14', 's15', 's22'].includes(sc.id))
+        expect(diags.some((d) => d.nivel === 'ok')).toBe(true);
       else expect(ev.ch1.status).toBe('ok');
     });
   }
@@ -313,6 +314,31 @@ describe('montagem fio a fio', () => {
     expect(ev.indicator.ti1.pv).toBeCloseTo(200, 6);
     d = diagnose(bench, cappo, ev);
     expect(d.some((x) => x.titulo === 'Indicador recebendo simulação')).toBe(true);
+  });
+  it('indicador Pt100 3 fios: fio a fio, sem 3º fio = OPEN; B no borne errado = erro; completo lê 0/100/200 °C', () => {
+    const c0 = defaultCappo();
+    const mkCappo = (v: number) => ({
+      ...c0,
+      output: { ...c0.output, fn: 'rtd' as const, rtdCurve: 'Pt100 IEC' as const, value: v },
+      rt: { ...c0.rt, power: 'on' as const },
+    });
+    const ind = makeDevice('indicator', 'ti1', 400, 0);
+    (ind.props as { wires: number }).wires = 3;
+    const bench: Bench = { devices: [cappoDevice(), ind], wires: [], ambient: 23 };
+    const add = (a: string, b: string) => bench.wires.push({ id: a, a, b, kind: 'cabo' });
+    const errs = () =>
+      diagnose(bench, mkCappo(100), evaluate(bench, mkCappo(100))).filter((x) => x.nivel === 'erro');
+    add('ti1:i+', C('out3'));
+    expect(errs()).toEqual([]);
+    add('ti1:i-', C('out1'));
+    expect(errs()).toEqual([]);
+    expect(evaluate(bench, mkCappo(100)).indicator.ti1.open).toBe(true);
+    add('ti1:ib', C('out2'));
+    expect(errs().map((e) => e.titulo)).toEqual(['Pt100 a 3 fios: os dois fios B vão no borne 1']);
+    bench.wires.pop();
+    add('ti1:ib', C('out1'));
+    expect(errs()).toEqual([]);
+    for (const t of [0, 100, 200]) expect(evaluate(bench, mkCappo(t)).indicator.ti1.pv).toBeCloseTo(t, 6);
   });
 });
 
