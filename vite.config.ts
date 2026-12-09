@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 /** Endereço publicado (GitHub Pages) de onde o APK busca a versão mais nova. */
 const { remoteUrl } = JSON.parse(readFileSync('update.config.json', 'utf8')) as { remoteUrl: string };
 const REMOTE = remoteUrl && !remoteUrl.endsWith('/') ? `${remoteUrl}/` : remoteUrl;
-const BUILD = new Date().toISOString().slice(0, 16).replace('T', ' ');
+const BUILD = new Date().toISOString();
 
 /** Gera dist/version.json, consultado pelo APK para saber se o site está no ar. */
 const versionFile = (): Plugin => ({

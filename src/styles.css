@@ -1616,3 +1616,31 @@ select:focus-visible,
 .kit-tips li {
   margin-bottom: 4px;
 }
+
+.update-box {
+  margin: 10px 0;
+}
+.update-box button {
+  font-weight: 700;
+  padding: 8px 14px;
+}
+.update-msg {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 14px;
+  background: #eef3ef;
+  color: #23402e;
+}
+.update-msg.error {
+  background: #fdecea;
+  color: #8a1f17;
+}
+.update-msg.updating,
+.update-msg.download {
+  background: #fff6db;
+  color: #6a4b00;
+}
+.update-msg a {
+  word-break: break-all;
+}

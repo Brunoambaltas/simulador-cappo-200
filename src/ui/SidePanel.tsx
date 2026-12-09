@@ -1,6 +1,6 @@
 import { SPECS, type DeviceSpec } from '../engine/catalog';
 import { SCENARIOS } from '../engine/scenarios';
-import { canCheckUpdate, goRemoteIfOnline, versionLabel } from '../remote';
+import { checkForUpdate, versionLabel, type UpdateResult } from '../remote';
 import type { DeviceType } from '../engine/types';
 import { isNarrow, useApp } from '../store/store';
 import { useState } from 'react';
@@ -259,7 +259,8 @@ function Help() {
       <h2>Novidades desta versão</h2>
       <ul>
         <li>
-          <b>Atualização automática funcionando</b>: esta linha chegou pela internet, sem instalar outro APK.
+          <b>Verificar atualização</b> (final desta página): mostra se há versão nova e a data e hora
+          (Brasília) da última atualização.
         </li>
         <li>
           <b>Indicador Pt100 a 3 fios</b>: RTD A no borne 3 e os dois fios B no borne 1 da SAÍDA.
@@ -281,7 +282,7 @@ function Help() {
         curva Pt100 IEC (mesma α).
       </p>
       <p className="disclaimer">{versionLabel()}</p>
-      {canCheckUpdate() && <UpdateButton />}
+      <UpdateButton />
       <p className="disclaimer">
         Simulador didático baseado no manual do CAPPO 200; não substitui o manual nem a calibração real.
       </p>
@@ -330,19 +331,35 @@ export function SidePanel() {
 }
 
 function UpdateButton() {
-  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<UpdateResult | null>(null);
   return (
-    <p className="disclaimer">
+    <div className="update-box">
       <button
+        disabled={busy}
         onClick={async () => {
-          setMsg('Verificando…');
-          const went = await goRemoteIfOnline();
-          if (!went) setMsg(versionLabel());
+          setBusy(true);
+          setRes(null);
+          const r = await checkForUpdate();
+          setRes(r);
+          if (r.kind !== 'updating') setBusy(false);
         }}
       >
-        Buscar atualização agora
-      </button>{' '}
-      {msg}
-    </p>
+        {busy && !res ? 'Verificando…' : 'Verificar atualização'}
+      </button>
+      {res && (
+        <p className={`update-msg ${res.kind}`} role="status">
+          {res.msg}
+          {res.kind === 'download' && (
+            <>
+              {' '}
+              <a href={res.url} target="_blank" rel="noreferrer">
+                {res.url}
+              </a>
+            </>
+          )}
+        </p>
+      )}
+    </div>
   );
 }
