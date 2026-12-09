@@ -1,5 +1,5 @@
 // Service worker: cache "network-first" para o HTML e "cache-first" para os assets com hash.
-const CACHE = 'cappo200-v1';
+const CACHE = 'cappo200-v2';
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg'])),
@@ -21,7 +21,8 @@ self.addEventListener('fetch', (e) => {
   const isPage = req.mode === 'navigate';
   e.respondWith(
     isPage
-      ? fetch(req)
+      ? // a página sempre revalida com o servidor: nunca mostra versão antiga quando há internet
+        fetch(req, { cache: 'no-cache' })
           .then((r) => (caches.open(CACHE).then((c) => c.put(req, r.clone())), r))
           .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
       : caches.match(req).then(
