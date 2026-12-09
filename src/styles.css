@@ -1636,11 +1636,15 @@ select:focus-visible,
   background: #fdecea;
   color: #8a1f17;
 }
-.update-msg.updating,
-.update-msg.download {
+.update-msg.newer {
   background: #fff6db;
   color: #6a4b00;
 }
-.update-msg a {
-  word-break: break-all;
+.modal.update header {
+  background: var(--tema);
+}
+.modal.update .small {
+  margin-top: 6px;
+  font-size: 13px;
+  color: #555;
 }

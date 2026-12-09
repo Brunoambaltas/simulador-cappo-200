@@ -342,7 +342,7 @@ function UpdateButton() {
           setRes(null);
           const r = await checkForUpdate();
           setRes(r);
-          if (r.kind !== 'updating') setBusy(false);
+          setBusy(false);
         }}
       >
         {busy && !res ? 'Verificando…' : 'Verificar atualização'}
@@ -350,14 +350,6 @@ function UpdateButton() {
       {res && (
         <p className={`update-msg ${res.kind}`} role="status">
           {res.msg}
-          {res.kind === 'download' && (
-            <>
-              {' '}
-              <a href={res.url} target="_blank" rel="noreferrer">
-                {res.url}
-              </a>
-            </>
-          )}
         </p>
       )}
     </div>
