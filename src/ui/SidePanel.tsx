@@ -1,6 +1,6 @@
 import { SPECS, type DeviceSpec } from '../engine/catalog';
 import { SCENARIOS } from '../engine/scenarios';
-import { versionLabel } from '../remote';
+import { canCheckUpdate, goRemoteIfOnline, versionLabel } from '../remote';
 import type { DeviceType } from '../engine/types';
 import { isNarrow, useApp } from '../store/store';
 import { useState } from 'react';
@@ -278,6 +278,7 @@ function Help() {
         curva Pt100 IEC (mesma α).
       </p>
       <p className="disclaimer">{versionLabel()}</p>
+      {canCheckUpdate() && <UpdateButton />}
       <p className="disclaimer">
         Simulador didático baseado no manual do CAPPO 200; não substitui o manual nem a calibração real.
       </p>
@@ -322,5 +323,23 @@ export function SidePanel() {
         {panel === 'help' && <Help />}
       </div>
     </aside>
+  );
+}
+
+function UpdateButton() {
+  const [msg, setMsg] = useState('');
+  return (
+    <p className="disclaimer">
+      <button
+        onClick={async () => {
+          setMsg('Verificando…');
+          const went = await goRemoteIfOnline();
+          if (!went) setMsg(versionLabel());
+        }}
+      >
+        Buscar atualização agora
+      </button>{' '}
+      {msg}
+    </p>
   );
 }

@@ -14,8 +14,10 @@ const isBundled = () => isNative() && location.hostname === 'localhost';
 /** Rodando dentro do APK a partir do site publicado. */
 export const isRemoteInApp = () => new URLSearchParams(location.search).has('app');
 
-export async function goRemoteIfOnline(timeoutMs = 3500): Promise<boolean> {
-  if (!REMOTE_URL || !isBundled()) return false;
+/** Por que a última verificação não abriu o site (aparece no "Como usar"). */
+export let lastCheck = '';
+
+async function tryOnce(timeoutMs: number): Promise<string | null> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
@@ -23,21 +25,40 @@ export async function goRemoteIfOnline(timeoutMs = 3500): Promise<boolean> {
       cache: 'no-store',
       signal: ctl.signal,
     });
-    if (!r.ok) return false;
+    if (!r.ok) return `o site respondeu ${r.status}`;
     const v = (await r.json()) as { build?: unknown };
-    if (typeof v.build !== 'string') return false;
-    location.replace(`${REMOTE_URL}index.html?app=1`);
-    return true;
-  } catch {
-    return false;
+    if (typeof v.build !== 'string') return 'resposta inválida do site';
+    return null;
+  } catch (e) {
+    return ctl.signal.aborted ? 'o site demorou a responder' : `sem conexão com o site (${String(e)})`;
   } finally {
     clearTimeout(timer);
   }
 }
 
+/** Abre o site publicado se ele responder; tenta duas vezes antes de ficar na cópia do APK. */
+export async function goRemoteIfOnline(timeoutMs = 8000): Promise<boolean> {
+  if (!REMOTE_URL || !isBundled()) return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    lastCheck = 'celular sem internet';
+    return false;
+  }
+  let why = await tryOnce(timeoutMs);
+  if (why) why = await tryOnce(timeoutMs);
+  if (why) {
+    lastCheck = why;
+    return false;
+  }
+  lastCheck = '';
+  location.replace(`${REMOTE_URL}index.html?app=1`);
+  return true;
+}
+
+export const canCheckUpdate = () => !!REMOTE_URL && isBundled();
+
 /** Texto curto para o "Como usar": qual versão está aberta e de onde veio. */
 export function versionLabel(): string {
-  if (isBundled()) return `Versão ${BUILD} (cópia do APK, sem internet)`;
+  if (isBundled()) return `Versão ${BUILD} (cópia do APK${lastCheck ? `: ${lastCheck}` : ''})`;
   if (isRemoteInApp()) return `Versão ${BUILD} (atualizada pela internet)`;
   return `Versão ${BUILD}`;
 }
