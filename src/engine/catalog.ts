@@ -1,4 +1,4 @@
-import { TC_COLORS } from './thermocouple';
+import { TC_COLORS, type TcType } from './thermocouple';
 import { certificateCoefs, probeTcType } from './probe';
 import { CVD_IEC } from './rtd';
 import type { Device, DevicePropsMap, DeviceType, Terminal, TerminalDef, TerminalKind } from './types';
@@ -57,6 +57,42 @@ const cappoTerminals = (): TerminalDef[] => [
   t('cp2', 'CP2', 'plugCP', 220, CAPPO_H - 4, PLUG, 'Conector CP2 (módulo de pressão)'),
   t('usb', 'USB', 'plugUSB', CAPPO_W - 8, 560, PLUG, 'Entrada USB-B do carregador (lateral)'),
 ];
+
+/**
+ * Entrada de sensor de instrumento (transmissor / indicador): TC (+/−) ou Pt100 a 2 ou 3 fios.
+ * Pt100 a 3 fios: dois vermelhos (lado A, o 2º compensa o cabo) e um branco (lado B),
+ * como o sensor Pt100 a 3 fios da bancada.
+ */
+function sensorInputTerminals(
+  p: { input: 'TC' | 'Pt100'; tcType: TcType; wires: 2 | 3 },
+  y: number,
+  two: [number, number],
+  three: [number, number, number],
+): TerminalDef[] {
+  if (p.input === 'TC')
+    return [
+      t(
+        'i+',
+        'TC +',
+        'eletrico',
+        two[0],
+        y,
+        TC_COLORS[p.tcType].pos,
+        `Entrada TC + (fio ${TC_COLORS[p.tcType].name})`,
+      ),
+      t('i-', 'TC −', 'eletrico', two[1], y, TC_COLORS[p.tcType].neg, 'Entrada TC − (fio vermelho)'),
+    ];
+  if (p.wires === 3)
+    return [
+      t('i+', 'RTD A', 'eletrico', three[0], y, RED, 'Entrada RTD A (fio vermelho)'),
+      t('ia', 'RTD A', 'eletrico', three[1], y, RED, 'Entrada RTD A, 3º fio (fio vermelho)'),
+      t('i-', 'RTD B', 'eletrico', three[2], y, WHITE, 'Entrada RTD B (fio branco)'),
+    ];
+  return [
+    t('i+', 'RTD A', 'eletrico', two[0], y, RED, 'Entrada RTD A (fio vermelho)'),
+    t('i-', 'RTD B', 'eletrico', two[1], y, WHITE, 'Entrada RTD B (fio branco)'),
+  ];
+}
 
 export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
   cappo: {
@@ -165,30 +201,13 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     name: 'Transmissor de temperatura 4–20 mA',
     short: 'Transmissor de temperatura (TT)',
     category: 'Transmissores e campo',
-    w: 210,
+    w: 270,
     h: 232,
-    defaults: () => ({ input: 'TC', tcType: 'K', lo: 0, hi: 500, zeroErr: 0.06, spanErr: -0.09 }),
+    defaults: () => ({ input: 'TC', tcType: 'K', wires: 2, lo: 0, hi: 500, zeroErr: 0.06, spanErr: -0.09 }),
     terminals: (p) => [
-      t('+', 'LOOP +', 'eletrico', 40, 232, RED, 'Loop + (alimentação 4–20 mA)'),
+      t('+', 'LOOP +', 'eletrico', 35, 232, RED, 'Loop + (alimentação 4–20 mA)'),
       t('-', 'LOOP −', 'eletrico', 85, 232, BLACK, 'Loop − (4–20 mA)'),
-      t(
-        'i+',
-        p.input === 'TC' ? 'TC +' : 'RTD A',
-        'eletrico',
-        135,
-        232,
-        p.input === 'TC' ? TC_COLORS[p.tcType].pos : RED,
-        p.input === 'TC' ? `Entrada TC + (fio ${TC_COLORS[p.tcType].name})` : 'Entrada RTD A (fio vermelho)',
-      ),
-      t(
-        'i-',
-        p.input === 'TC' ? 'TC −' : 'RTD B',
-        'eletrico',
-        180,
-        232,
-        p.input === 'TC' ? TC_COLORS[p.tcType].neg : WHITE,
-        p.input === 'TC' ? 'Entrada TC − (fio vermelho)' : 'Entrada RTD B (fio branco)',
-      ),
+      ...sensorInputTerminals(p, 232, [160, 225], [145, 195, 245]),
     ],
     description: 'Transmissor a 2 fios. Vem com erro de zero e span para você ajustar.',
   },
@@ -215,30 +234,7 @@ export const SPECS: { [K in DeviceType]: DeviceSpec<K> } = {
     w: 190,
     h: 130,
     defaults: () => ({ input: 'Pt100', tcType: 'K', wires: 2 }),
-    terminals: (p) =>
-      p.input === 'TC'
-        ? [
-            t(
-              'i+',
-              'TC +',
-              'eletrico',
-              65,
-              130,
-              TC_COLORS[p.tcType].pos,
-              `Entrada TC + (fio ${TC_COLORS[p.tcType].name})`,
-            ),
-            t('i-', 'TC −', 'eletrico', 125, 130, TC_COLORS[p.tcType].neg, 'Entrada TC − (fio vermelho)'),
-          ]
-        : p.wires === 3
-          ? [
-              t('i+', 'RTD A', 'eletrico', 45, 130, RED, 'Entrada RTD A (fio vermelho)'),
-              t('i-', 'RTD B', 'eletrico', 95, 130, WHITE, 'Entrada RTD B (fio branco)'),
-              t('ib', 'RTD B', 'eletrico', 145, 130, WHITE, 'Entrada RTD B, 3º fio (fio branco)'),
-            ]
-          : [
-              t('i+', 'RTD A', 'eletrico', 65, 130, RED, 'Entrada RTD A (fio vermelho)'),
-              t('i-', 'RTD B', 'eletrico', 125, 130, WHITE, 'Entrada RTD B (fio branco)'),
-            ],
+    terminals: (p) => sensorInputTerminals(p, 130, [65, 125], [45, 95, 145]),
     description: 'Indicador alimentado pela rede; entrada TC ou Pt100 a 2 ou 3 fios.',
   },
   valve: {

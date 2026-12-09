@@ -51,6 +51,16 @@ function Num({
   );
 }
 
+/** Ligação do Pt100 no instrumento: 2 ou 3 fios */
+function WiresSelect({ value, onChange }: { value: 2 | 3; onChange: (w: 2 | 3) => void }) {
+  return (
+    <select value={value} aria-label="Ligação do Pt100" onChange={(e) => onChange(+e.target.value as 2 | 3)}>
+      <option value={2}>2 fios</option>
+      <option value={3}>3 fios</option>
+    </select>
+  );
+}
+
 function TcSelect({ value, onChange }: { value: TcType; onChange: (t: TcType) => void }) {
   return (
     <label>
@@ -310,6 +320,9 @@ function TxTemp({ d }: { d: DeviceOf<'txTemp'> }) {
           <option value="Pt100">Pt100</option>
         </select>
         {d.props.input === 'TC' && <TcSelect value={d.props.tcType} onChange={(t) => set({ tcType: t })} />}
+        {d.props.input === 'Pt100' && (
+          <WiresSelect value={d.props.wires} onChange={(w) => set({ wires: w })} />
+        )}
       </div>
       <div className="row">
         <Num label="Faixa" value={d.props.lo} w={52} onChange={(v) => set({ lo: v })} />
@@ -364,14 +377,7 @@ function Indicator({ d }: { d: DeviceOf<'indicator'> }) {
         </select>
         {d.props.input === 'TC' && <TcSelect value={d.props.tcType} onChange={(t) => set({ tcType: t })} />}
         {d.props.input === 'Pt100' && (
-          <select
-            value={d.props.wires}
-            aria-label="Ligação do Pt100 no indicador"
-            onChange={(e) => set({ wires: +e.target.value as 2 | 3 })}
-          >
-            <option value={2}>2 fios</option>
-            <option value={3}>3 fios</option>
-          </select>
+          <WiresSelect value={d.props.wires} onChange={(w) => set({ wires: w })} />
         )}
       </div>
     </div>

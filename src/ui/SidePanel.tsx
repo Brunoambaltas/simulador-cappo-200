@@ -260,15 +260,16 @@ function Help() {
       <h2>Novidades desta versão</h2>
       <ul>
         <li>
+          <b>Pt100 a 3 fios</b> também no transmissor (cenário 23). A 3 fios, os dois vermelhos vão juntos no
+          borne 3 da SAÍDA e o branco no borne 1.
+        </li>
+        <li>
           <b>Baixar manual do CAPPO 200</b> (PDF) no topo de Como usar.
         </li>
         <li>
           <b>Aviso de nova versão</b> ao abrir, com “Atualizar agora” ou “Mais tarde”; e o botão{' '}
           <b>Verificar atualização</b> (final desta página) com a data e hora (Brasília) da última
           atualização.
-        </li>
-        <li>
-          <b>Indicador Pt100 a 3 fios</b>: RTD A no borne 3 e os dois fios B no borne 1 da SAÍDA.
         </li>
         <li>
           <b>Meu kit</b>: marque os equipamentos que você tem e veja os testes possíveis.

@@ -100,13 +100,13 @@ test('cenário 3 completo: ≈ 12,02 mA e Assistente sem erros', async ({ page }
   await expect(page.getByTestId('assistente').locator('[data-nivel="erro"]')).toHaveCount(0);
 });
 
-test('os 22 cenários montam sem erro no Assistente', async ({ page }) => {
+test('os 23 cenários montam sem erro no Assistente', async ({ page }) => {
   test.setTimeout(120_000);
   const errs = watchErrors(page);
   await fresh(page);
   await page.getByRole('tab', { name: 'Cenários' }).click();
-  await expect(page.locator('.scen')).toHaveCount(22);
-  for (let i = 0; i < 22; i++) {
+  await expect(page.locator('.scen')).toHaveCount(23);
+  for (let i = 0; i < 23; i++) {
     await page.locator('.scen').nth(i).getByRole('button', { name: 'Ligações + configurar CAPPO' }).click();
     await page.waitForTimeout(300);
     await expect(page.getByTestId('assistente').locator('[data-nivel="erro"]')).toHaveCount(0);
@@ -336,7 +336,7 @@ test('indicador Pt100 pela SAÍDA (3 → 1): liga nas duas ordens e acompanha 0/
   expect(errs).toEqual([]);
 });
 
-test('indicador Pt100 a 3 fios: sem o 3º fio mostra OPEN; com os dois B no borne 1 lê 0/100/200 °C', async ({
+test('indicador Pt100 a 3 fios: sem o 3º fio mostra OPEN; com os dois vermelhos no borne 3 lê 0/100/200 °C', async ({
   page,
 }) => {
   const errs = watchErrors(page);
@@ -360,8 +360,8 @@ test('indicador Pt100 a 3 fios: sem o 3º fio mostra OPEN; com os dois B no born
   }
   await expect(lcd).toContainText('OPEN');
   await expect(page.getByTestId('assistente')).toContainText('falta o 3º fio');
-  await page.locator('[data-ref="ti1:ib"]').click();
-  await page.locator('[data-ref="cappo:out1"]').click({ force: true });
+  await page.locator('[data-ref="ti1:ia"]').click();
+  await page.locator('[data-ref="cappo:out3"]').click({ force: true });
   await expect(page.locator('[data-wire]')).toHaveCount(3);
   for (const v of ['0', '100', '200']) {
     await page.getByTestId('ch2').click();

@@ -488,16 +488,37 @@ export const SCENARIOS: Scenario[] = [
   scenario(
     's22',
     '22. Testar indicador Pt100 a 3 fios',
-    'A Saída simula Pt100 a 2 fios (bornes 3 e 1); os dois fios B do indicador vão juntos no borne 1.',
+    'A Saída simula Pt100 a 2 fios (bornes 3 e 1); os dois fios vermelhos do indicador vão juntos no borne 3.',
     [
       'No indicador escolha Pt100 e 3 fios.',
-      'RTD A (vermelho) no borne 3 da SAÍDA.',
-      'Os dois fios RTD B (brancos) no borne 1 da SAÍDA.',
+      'Os dois fios RTD A (vermelhos) no borne 3 da SAÍDA.',
+      'O fio RTD B (branco) no borne 1 da SAÍDA.',
       'Saída › Termorresistência › Pt100 IEC; digite 0, 100 e 200 °C e confira o indicador.',
     ],
     () => [dev('indicator', 'ti1', 450, 300, { input: 'Pt100', wires: 3 })],
-    () => [w('ti1:i+', C('out3')), w('ti1:i-', C('out1')), w('ti1:ib', C('out1'))],
+    () => [w('ti1:i+', C('out3')), w('ti1:ia', C('out3')), w('ti1:i-', C('out1'))],
     (s) => withOut(s, { fn: 'rtd', rtdCurve: 'Pt100 IEC', value: 100 }),
+  ),
+  scenario(
+    's23',
+    '23. Calibrar transmissor com Pt100 a 3 fios',
+    'A Saída simula Pt100 (bornes 3 e 1) e a Entrada lê o 4–20 mA. Pontos 0/250/500 °C → 4/12/20 mA.',
+    [
+      'No transmissor escolha Pt100 e 3 fios.',
+      'Tx LOOP+ no borne 1 e LOOP− no borne 2 da ENTRADA. Entrada › Corrente › PASSIVO.',
+      'Os dois RTD A (vermelhos) do transmissor no borne 3 da SAÍDA; o RTD B (branco) no borne 1.',
+      'Saída › Termorresistência › Pt100 IEC. Digite 0, 250 e 500 °C e ajuste ZERO e SPAN.',
+    ],
+    () => [dev('txTemp', 'tt1', 450, 260, { input: 'Pt100', wires: 3 })],
+    () => [
+      w('tt1:+', C('in1')),
+      w('tt1:-', C('in2')),
+      w('tt1:i+', C('out3')),
+      w('tt1:ia', C('out3')),
+      w('tt1:i-', C('out1')),
+    ],
+    (s) =>
+      withOut(withIn(s, { fn: 'ma', loop: 'PASSIVO' }), { fn: 'rtd', rtdCurve: 'Pt100 IEC', value: 250 }),
   ),
 ];
 

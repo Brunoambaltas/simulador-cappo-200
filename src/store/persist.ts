@@ -1,3 +1,4 @@
+import { terminalsOf } from '../engine/catalog';
 import type { Bench, CappoState } from '../engine/types';
 
 const KEY = 'simulador-cappo-200:v2';
@@ -20,12 +21,16 @@ export function load(): Saved | null {
     if (s.output?.rtdCurve) s.output.rtdCurve = 'Pt100 IEC';
     for (const d of s.bench.devices) {
       if (d.type === 'rtd') d.props.element = 'Pt100';
-      if (d.type === 'indicator' && d.props.wires !== 3) d.props.wires = 2;
+      if ((d.type === 'indicator' || d.type === 'txTemp') && d.props.wires !== 3) d.props.wires = 2;
       if (d.type === 'smartProbe') {
         if (typeof d.props.tag !== 'string') d.props.tag = 'SP-001';
         if (!['Pt100', 'TC R', 'TC S'].includes(d.props.kind)) d.props.kind = 'Pt100';
       }
     }
+    // fios de bornes que não existem mais (ex.: 3º fio do Pt100 mudou de lado)
+    const valid = new Set(s.bench.devices.flatMap((d) => terminalsOf(d).map((t) => t.ref)));
+    if (Array.isArray(s.bench.wires))
+      s.bench.wires = s.bench.wires.filter((w) => valid.has(w.a) && valid.has(w.b));
     // Probe 1/2/3: tipos do manual (Pt100 IEC, TC R, TC S) e junta de referência
     if (Array.isArray(s.config.probes))
       for (const p of s.config.probes) {

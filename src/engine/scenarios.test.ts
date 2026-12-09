@@ -315,30 +315,59 @@ describe('montagem fio a fio', () => {
     d = diagnose(bench, cappo, ev);
     expect(d.some((x) => x.titulo === 'Indicador recebendo simulação')).toBe(true);
   });
-  it('indicador Pt100 3 fios: fio a fio, sem 3º fio = OPEN; B no borne errado = erro; completo lê 0/100/200 °C', () => {
-    const c0 = defaultCappo();
-    const mkCappo = (v: number) => ({
-      ...c0,
-      output: { ...c0.output, fn: 'rtd' as const, rtdCurve: 'Pt100 IEC' as const, value: v },
-      rt: { ...c0.rt, power: 'on' as const },
+  for (const type of ['indicator', 'txTemp'] as const)
+    it(`${type} Pt100 3 fios: fio a fio, sem 3º fio = aberto; vermelho no borne errado = erro; completo lê 0/100/200 °C`, () => {
+      const c0 = defaultCappo();
+      const mkCappo = (v: number) => ({
+        ...c0,
+        input: { ...c0.input, fn: 'ma' as const, loop: 'PASSIVO' as const },
+        output: { ...c0.output, fn: 'rtd' as const, rtdCurve: 'Pt100 IEC' as const, value: v },
+        rt: { ...c0.rt, power: 'on' as const },
+      });
+      const dv = makeDevice(type, 'd1', 400, 0);
+      Object.assign(dv.props, { input: 'Pt100', wires: 3 });
+      const bench: Bench = { devices: [cappoDevice(), dv], wires: [], ambient: 23 };
+      if (type === 'txTemp')
+        bench.wires.push(
+          { id: 'l1', a: 'd1:+', b: C('in1'), kind: 'cabo' },
+          { id: 'l2', a: 'd1:-', b: C('in2'), kind: 'cabo' },
+        );
+      const add = (a: string, b: string) => bench.wires.push({ id: a, a, b, kind: 'cabo' });
+      const pv = (v: number) => {
+        const ev = evaluate(bench, mkCappo(v));
+        return type === 'indicator' ? ev.indicator.d1.pv : ev.tx.d1.burnout ? null : ev.tx.d1.pv;
+      };
+      const errs = () =>
+        diagnose(bench, mkCappo(100), evaluate(bench, mkCappo(100))).filter((x) => x.nivel === 'erro');
+      add('d1:i+', C('out3'));
+      expect(errs()).toEqual([]);
+      add('d1:i-', C('out1'));
+      expect(errs()).toEqual([]);
+      expect(pv(100)).toBeNull();
+      add('d1:ia', C('out2'));
+      expect(errs().map((e) => e.titulo)).toEqual(['Pt100 a 3 fios: os dois vermelhos vão no borne 3']);
+      bench.wires.pop();
+      add('d1:ia', C('out3'));
+      expect(errs()).toEqual([]);
+      for (const t of [0, 100, 200]) expect(pv(t)).toBeCloseTo(t, 6);
     });
-    const ind = makeDevice('indicator', 'ti1', 400, 0);
-    (ind.props as { wires: number }).wires = 3;
-    const bench: Bench = { devices: [cappoDevice(), ind], wires: [], ambient: 23 };
-    const add = (a: string, b: string) => bench.wires.push({ id: a, a, b, kind: 'cabo' });
-    const errs = () =>
-      diagnose(bench, mkCappo(100), evaluate(bench, mkCappo(100))).filter((x) => x.nivel === 'erro');
-    add('ti1:i+', C('out3'));
-    expect(errs()).toEqual([]);
-    add('ti1:i-', C('out1'));
-    expect(errs()).toEqual([]);
-    expect(evaluate(bench, mkCappo(100)).indicator.ti1.open).toBe(true);
-    add('ti1:ib', C('out2'));
-    expect(errs().map((e) => e.titulo)).toEqual(['Pt100 a 3 fios: os dois fios B vão no borne 1']);
-    bench.wires.pop();
-    add('ti1:ib', C('out1'));
-    expect(errs()).toEqual([]);
-    for (const t of [0, 100, 200]) expect(evaluate(bench, mkCappo(t)).indicator.ti1.pv).toBeCloseTo(t, 6);
+  it('sensor Pt100 a 3 fios da bancada ligado direto no transmissor a 3 fios', () => {
+    const c0 = defaultCappo();
+    const tx = makeDevice('txTemp', 'd1', 400, 0);
+    Object.assign(tx.props, { input: 'Pt100', wires: 3 });
+    const rtd = makeDevice('rtd', 'r1', 0, 0);
+    Object.assign(rtd.props, { wires: 3 });
+    const bench: Bench = {
+      devices: [cappoDevice(), tx, rtd],
+      wires: [
+        { id: 'a', a: 'r1:A1', b: 'd1:i+', kind: 'cabo' },
+        { id: 'b', a: 'r1:A2', b: 'd1:ia', kind: 'cabo' },
+        { id: 'c', a: 'r1:B1', b: 'd1:i-', kind: 'cabo' },
+      ],
+      ambient: 23,
+    };
+    const ev = evaluate(bench, c0);
+    expect(ev.tx.d1.pv).not.toBeNull();
   });
 });
 

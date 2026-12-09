@@ -59,7 +59,15 @@ export interface DevicePropsMap {
   rtd: { element: 'Pt100' | 'Pt1000'; wires: 2 | 3 | 4; grade: 'A' | 'B'; inOven: boolean };
   decade: { ohms: number };
   smartProbe: { kind: ProbeKind; coefs: CvdCoefs; inOven: boolean; tag: string };
-  txTemp: { input: SensorInput; tcType: TcType; lo: number; hi: number; zeroErr: number; spanErr: number };
+  txTemp: {
+    input: SensorInput;
+    tcType: TcType;
+    wires: 2 | 3;
+    lo: number;
+    hi: number;
+    zeroErr: number;
+    spanErr: number;
+  };
   txPress: { lo: number; hi: number; zeroErr: number; spanErr: number };
   indicator: { input: SensorInput; tcType: TcType; wires: 2 | 3 };
   valve: { position: number };
