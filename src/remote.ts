@@ -235,8 +235,9 @@ const MANUAL = 'Manual_CAPPO_200.pdf';
  * no navegador, que baixa o PDF (o app não exibe PDF). Fora do app, o PDF publicado no site.
  */
 export function manualUrl(): string {
-  if (isNative())
+  if (manualInApp())
     return `https://raw.githubusercontent.com/Brunoambaltas/simulador-cappo-200/main/manual/${MANUAL}`;
   return `${REMOTE_URL || './'}${MANUAL}`;
 }
-export const manualInApp = () => isNative();
+/** Dentro do app Android (cópia do APK ou site aberto pelo app). */
+export const manualInApp = () => isNative() || isRemoteInApp();

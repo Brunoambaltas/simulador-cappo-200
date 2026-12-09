@@ -215,17 +215,7 @@ function Scen() {
 function Help() {
   return (
     <div className="help">
-      <a
-        className="manual-dl"
-        href={manualUrl()}
-        {...(manualInApp() ? {} : { target: '_blank', rel: 'noreferrer', download: 'Manual_CAPPO_200.pdf' })}
-      >
-        <span aria-hidden="true">⬇</span>
-        <span>
-          <b>Baixar manual do CAPPO 200</b>
-          <small>PDF, 7 MB · precisa de internet</small>
-        </span>
-      </a>
+      <ManualLink />
       <h2>Ligar o CAPPO</h2>
       <p>
         Toque no botão ON/OFF (embaixo, à esquerda, com LED). Na tela de abertura, toque em qualquer lugar.
@@ -368,5 +358,52 @@ function UpdateButton() {
         </p>
       )}
     </div>
+  );
+}
+
+function ManualLink() {
+  const inApp = manualInApp();
+  const url = manualUrl();
+  const [tapped, setTapped] = useState(false);
+  const [copied, setCopied] = useState(false);
+  return (
+    <>
+      <a
+        className="manual-dl"
+        href={url}
+        {...(inApp ? {} : { target: '_blank', rel: 'noreferrer', download: 'Manual_CAPPO_200.pdf' })}
+        onClick={(e) => {
+          if (!inApp) return;
+          // no app: navegar para fora do site faz o Android abrir o navegador, que baixa o PDF
+          e.preventDefault();
+          setTapped(true);
+          window.location.href = url;
+        }}
+      >
+        <span aria-hidden="true">⬇</span>
+        <span>
+          <b>Baixar manual do CAPPO 200</b>
+          <small>PDF, 7 MB · precisa de internet</small>
+        </span>
+      </a>
+      {inApp && tapped && (
+        <div className="manual-hint" role="status">
+          O download é feito pelo navegador do celular: veja a notificação ou a pasta <b>Downloads</b>. Se
+          nada abrir, copie o link e cole no navegador.
+          <button
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(url);
+                setCopied(true);
+              } catch {
+                window.prompt('Copie o link do manual:', url);
+              }
+            }}
+          >
+            {copied ? 'Link copiado ✓' : 'Copiar link do manual'}
+          </button>
+        </div>
+      )}
+    </>
   );
 }

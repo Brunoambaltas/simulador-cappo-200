@@ -1671,3 +1671,17 @@ select:focus-visible,
   opacity: 0.85;
   font-size: 12.5px;
 }
+.manual-hint {
+  margin: -6px 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #eef3ef;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.manual-hint button {
+  display: block;
+  margin-top: 8px;
+  padding: 8px 12px;
+  font-weight: 700;
+}
