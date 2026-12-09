@@ -259,6 +259,9 @@ function Help() {
       <h2>Novidades desta versão</h2>
       <ul>
         <li>
+          <b>Atualização automática funcionando</b>: esta linha chegou pela internet, sem instalar outro APK.
+        </li>
+        <li>
           <b>Indicador Pt100 a 3 fios</b>: RTD A no borne 3 e os dois fios B no borne 1 da SAÍDA.
         </li>
         <li>
