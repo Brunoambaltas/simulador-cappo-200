@@ -259,8 +259,9 @@ function Help() {
       <h2>Novidades desta versão</h2>
       <ul>
         <li>
-          <b>Verificar atualização</b> (final desta página): mostra se há versão nova e a data e hora
-          (Brasília) da última atualização.
+          <b>Aviso de nova versão</b> ao abrir, com “Atualizar agora” ou “Mais tarde”; e o botão{' '}
+          <b>Verificar atualização</b> (final desta página) com a data e hora (Brasília) da última
+          atualização.
         </li>
         <li>
           <b>Indicador Pt100 a 3 fios</b>: RTD A no borne 3 e os dois fios B no borne 1 da SAÍDA.

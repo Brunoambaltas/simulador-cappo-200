@@ -4,6 +4,20 @@ import path from 'node:path';
 
 const URL = pathToFileURL(path.resolve('dist-single/simulador-cappo-200.html')).href;
 
+/** Simula o site publicado (version.json); por padrão, uma versão antiga = sem aviso de atualização. */
+let published = '2000-01-01T00:00:00.000Z';
+test.beforeEach(async ({ page }) => {
+  published = '2000-01-01T00:00:00.000Z';
+  await page.route('https://brunoambaltas.github.io/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ build: published }),
+    }),
+  );
+});
+
 function watchErrors(page: Page) {
   const errs: string[] = [];
   page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
@@ -357,5 +371,24 @@ test('indicador Pt100 a 3 fios: sem o 3º fio mostra OPEN; com os dois B no born
     await expect(lcd).toContainText(`${v},0`);
   }
   await expect(page.getByTestId('assistente')).toContainText('Indicador recebendo simulação');
+  expect(errs).toEqual([]);
+});
+
+test('aviso de nova versão ao abrir: Mais tarde fecha; botão Verificar mostra data de Brasília', async ({
+  page,
+}) => {
+  const errs = watchErrors(page);
+  published = '2030-01-01T12:00:00.000Z';
+  await page.goto(URL);
+  const dlg = page.getByRole('alertdialog').filter({ hasText: 'Nova versão disponível' });
+  await expect(dlg).toContainText('01/01/2030 às 09:00 (horário de Brasília)');
+  await expect(dlg.getByRole('button', { name: 'Atualizar agora' })).toBeVisible();
+  await dlg.getByRole('button', { name: 'Mais tarde' }).click();
+  await expect(dlg).toHaveCount(0);
+  published = '2000-01-01T00:00:00.000Z';
+  await page.getByRole('tab', { name: 'Como usar' }).click();
+  await page.getByRole('button', { name: 'Verificar atualização' }).click();
+  await expect(page.locator('.update-msg')).toContainText('Você já está na versão mais recente');
+  await expect(page.locator('.update-msg')).toContainText('(horário de Brasília)');
   expect(errs).toEqual([]);
 });
