@@ -1911,6 +1911,14 @@ select:focus-visible,
   outline: 3px solid #00e5ff !important;
   outline-offset: 1px;
 }
+/* "Me mostra": o dedo apertando o botão */
+.guide-press {
+  transform: scale(0.9);
+  filter: brightness(1.35);
+  transition:
+    transform 0.15s,
+    filter 0.15s;
+}
 @keyframes guide-pulse {
   from {
     box-shadow: 0 0 0 0 #00e5ff;

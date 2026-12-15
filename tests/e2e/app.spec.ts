@@ -445,9 +445,9 @@ test('modo guiado: passo a passo com "Me mostra" até concluir o cenário 22', a
   await expect(page.locator('.guide-tap')).toHaveCount(1);
   await expect(page.getByTestId('guia-dica')).toContainText('Toque em SAÍDA');
   await guia.getByRole('button', { name: 'Me mostra' }).click();
-  await expect(guia).toContainText('digite 0 °C', { timeout: 10_000 });
+  await expect(guia).toContainText('digite 0 °C', { timeout: 20_000 });
   await guia.getByRole('button', { name: 'Me mostra' }).click();
-  await expect(guia.getByRole('button', { name: 'Concluir' })).toBeVisible({ timeout: 15_000 });
+  await expect(guia.getByRole('button', { name: 'Concluir' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('ch2')).toContainText('0.0');
   await expect(page.locator('[data-wire]')).toHaveCount(3);
   await expect(page.getByTestId('assistente').locator('[data-nivel="erro"]')).toHaveCount(0);

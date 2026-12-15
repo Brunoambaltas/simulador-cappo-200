@@ -93,16 +93,36 @@ export function GuidePanel() {
     return () => (clearInterval(t), clear());
   }, [guide, step, cappo]);
 
-  // "Me mostra" na tela do CAPPO: toca sozinho, um botão por vez, devagar
+  // "Me mostra" na tela do CAPPO: toca sozinho, um botão por vez, no ritmo de uma pessoa:
+  // mostra o botão piscando (~1,6 s), "aperta" (animação) e só então toca.
   useEffect(() => {
     if (!demo || !step) return;
-    const t = setInterval(() => {
-      const s = useApp.getState();
-      const h = coach(step, s.cappo, s.nav);
-      if (!h.el) return setDemo(false);
-      (h.el as HTMLElement).click();
-    }, 900);
-    return () => clearInterval(t);
+    let alive = true;
+    let t: ReturnType<typeof setTimeout>;
+    const next = () => {
+      t = setTimeout(
+        () => {
+          if (!alive) return;
+          const s = useApp.getState();
+          const el = coach(step, s.cappo, s.nav).el as HTMLElement | null;
+          if (!el) return setDemo(false);
+          el.classList.add('guide-press');
+          t = setTimeout(() => {
+            el.classList.remove('guide-press');
+            if (!alive) return;
+            el.click();
+            next();
+          }, 450);
+        },
+        1300 + Math.random() * 600,
+      );
+    };
+    next();
+    return () => {
+      alive = false;
+      clearTimeout(t);
+      document.querySelectorAll('.guide-press').forEach((e) => e.classList.remove('guide-press'));
+    };
   }, [demo, step]);
 
   useEffect(() => {
