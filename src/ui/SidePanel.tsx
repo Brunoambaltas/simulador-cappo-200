@@ -14,30 +14,59 @@ const CATS: DeviceSpec['category'][] = [
   'Fontes e acessórios',
 ];
 
-function Equip() {
+function EquipButton({ type }: { type: DeviceType }) {
   const add = useApp((s) => s.addDevice);
+  const favs = useFavorites('equip');
+  const fav = favs.includes(type);
+  const spec = SPECS[type];
+  return (
+    <div className="equip-row">
+      <button className="equip-btn" onClick={() => add(type)} aria-label={`Adicionar ${spec.name}`}>
+        <div>
+          <b>{spec.name}</b>
+          <span>{spec.description}</span>
+        </div>
+        <span className="plus" aria-hidden>
+          +
+        </span>
+      </button>
+      <button
+        className={'fav' + (fav ? ' on' : '')}
+        aria-pressed={fav}
+        aria-label={fav ? `Tirar ${spec.name} dos favoritos` : `Marcar ${spec.name} como favorito`}
+        title={fav ? 'Tirar dos favoritos' : 'Marcar como favorito'}
+        onClick={() => toggleFavorite(type, 'equip')}
+      >
+        {fav ? '★' : '☆'}
+      </button>
+    </div>
+  );
+}
+
+function Equip() {
+  const favs = useFavorites('equip').filter((t) => t in SPECS) as DeviceType[];
   return (
     <div>
+      {favs.length > 0 ? (
+        <section className="fav-list">
+          <h2>★ Meus favoritos ({favs.length})</h2>
+          {favs.map((t) => (
+            <EquipButton key={t} type={t} />
+          ))}
+        </section>
+      ) : (
+        <p className="fav-tip">
+          Toque na estrela <b>☆</b> de um equipamento para guardá-lo em <b>Meus favoritos</b>, no topo desta
+          lista.
+        </p>
+      )}
       {CATS.map((c) => (
         <section key={c}>
           <div className="cat">{c}</div>
           {(Object.values(SPECS) as DeviceSpec[])
             .filter((s) => s.category === c)
             .map((s) => (
-              <button
-                key={s.type}
-                className="equip-btn"
-                onClick={() => add(s.type as DeviceType)}
-                aria-label={`Adicionar ${s.name}`}
-              >
-                <div>
-                  <b>{s.name}</b>
-                  <span>{s.description}</span>
-                </div>
-                <span className="plus" aria-hidden>
-                  +
-                </span>
-              </button>
+              <EquipButton key={s.type} type={s.type as DeviceType} />
             ))}
         </section>
       ))}
@@ -193,6 +222,7 @@ function ScenarioCard({
   setOpen: (id: string) => void;
 }) {
   const load = useApp((s) => s.loadScenario);
+  const startGuide = useApp((s) => s.startGuide);
   const active = useApp((s) => s.activeScenario);
   const favs = useFavorites();
   const fav = favs.includes(sc.id);
@@ -211,6 +241,9 @@ function ScenarioCard({
         </button>
       </div>
       <p>{sc.summary}</p>
+      <button className="guide-start" onClick={() => (startGuide(sc.id), setOpen(sc.id))}>
+        🧭 Modo guiado <small>passo a passo, com ajuda</small>
+      </button>
       <div className="btns">
         <button onClick={() => (load(sc.id, 'equip'), setOpen(sc.id))}>Só equipamentos</button>
         <button onClick={() => (load(sc.id, 'wires'), setOpen(sc.id))}>Montar ligações</button>
@@ -262,7 +295,6 @@ const EXAMPLES = ['calibrar transmissor pt100 3 fios', 'termopar no forno', 'man
 
 function SearchResults({ q, setQ }: { q: string; setQ: (q: string) => void }) {
   const [open, setOpen] = useState<string | null>(null);
-  const add = useApp((s) => s.addDevice);
   const scen = searchScenarios(q);
   const devs = searchDevices(q);
   return (
@@ -273,20 +305,7 @@ function SearchResults({ q, setQ }: { q: string; setQ: (q: string) => void }) {
       ))}
       {devs.length > 0 && <h2>Equipamentos</h2>}
       {devs.map(({ item: t }) => (
-        <button
-          key={t}
-          className="equip-btn"
-          onClick={() => add(t)}
-          aria-label={`Adicionar ${SPECS[t].name}`}
-        >
-          <div>
-            <b>{SPECS[t].name}</b>
-            <span>{SPECS[t].description}</span>
-          </div>
-          <span className="plus" aria-hidden>
-            +
-          </span>
-        </button>
+        <EquipButton key={t} type={t} />
       ))}
       {!scen.length && !devs.length && (
         <div className="search-empty">
@@ -353,6 +372,15 @@ function Help() {
       </p>
       <h2>Novidades desta versão</h2>
       <ul>
+        <li>
+          <b>Modo guiado</b> (opcional): em cada cenário, toque em <b>🧭 Modo guiado</b>. O simulador mostra
+          um passo por vez, pisca os bornes certos e avança sozinho quando você acerta. Travou? Toque em{' '}
+          <b>Me mostra</b>.
+        </li>
+        <li>
+          <b>Favoritos nos equipamentos</b>: toque na <b>☆</b> ao lado do equipamento e ele aparece no topo da
+          lista.
+        </li>
         <li>
           <b>Busca</b> no topo do painel: digite o que quer fazer (ex.: “calibrar transmissor Pt100”) e veja
           os cenários e equipamentos. Toque na <b>☆</b> para guardar o cenário em <b>Meus favoritos</b>.

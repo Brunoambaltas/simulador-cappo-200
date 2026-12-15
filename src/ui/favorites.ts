@@ -1,35 +1,40 @@
 import { useSyncExternalStore } from 'react';
 
-/** Cenários marcados como favoritos (guardados no aparelho). */
-const KEY = 'simulador-cappo-200:favoritos';
+/** Favoritos guardados no aparelho: cenários e equipamentos (listas separadas). */
+type Kind = 'scen' | 'equip';
+const KEYS: Record<Kind, string> = {
+  scen: 'simulador-cappo-200:favoritos',
+  equip: 'simulador-cappo-200:favoritos-equip',
+};
 const listeners = new Set<() => void>();
 
-function read(): string[] {
+function read(k: Kind): string[] {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+    const v = JSON.parse(localStorage.getItem(KEYS[k]) ?? '[]');
     return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
   } catch {
     return [];
   }
 }
-let cache = read();
+const cache: Record<Kind, string[]> = { scen: read('scen'), equip: read('equip') };
 
-export function toggleFavorite(id: string) {
-  cache = cache.includes(id) ? cache.filter((x) => x !== id) : [...cache, id];
+export function toggleFavorite(id: string, kind: Kind = 'scen') {
+  const cur = cache[kind];
+  cache[kind] = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
   try {
-    localStorage.setItem(KEY, JSON.stringify(cache));
+    localStorage.setItem(KEYS[kind], JSON.stringify(cache[kind]));
   } catch {
     /* modo privado: vale só nesta sessão */
   }
   listeners.forEach((f) => f());
 }
 
-export function useFavorites(): string[] {
+export function useFavorites(kind: Kind = 'scen'): string[] {
   return useSyncExternalStore(
     (f) => {
       listeners.add(f);
       return () => void listeners.delete(f);
     },
-    () => cache,
+    () => cache[kind],
   );
 }

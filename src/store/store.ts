@@ -19,6 +19,7 @@ import type {
   Wire,
 } from '../engine/types';
 import { clearSaved, load, save } from './persist';
+import { applyStep, buildGuide, type Guide } from '../engine/guide';
 import { alertSound, beep } from './sound';
 
 /* ───────────── Telas do CAPPO ───────────── */
@@ -84,6 +85,13 @@ export interface AppState {
   setSideHidden: (v: boolean) => void;
   assistant: boolean;
   activeScenario: string | null;
+  /** modo guiado em andamento */
+  guide: { g: Guide; skipped: number[]; done: boolean } | null;
+  startGuide: (id: string) => void;
+  stopGuide: () => void;
+  guideShow: (i: number) => void;
+  guideSkip: (i: number) => void;
+  guideFinish: () => void;
   message: { text: string; sub?: string; until: number } | null;
 
   // bancada
@@ -198,6 +206,37 @@ export const useApp = create<AppState>((set, get) => {
     sideHidden: false,
     assistant: typeof window === 'undefined' || window.innerWidth > 820,
     activeScenario: null,
+    guide: null,
+    startGuide: (id) => {
+      const g = buildGuide(id, get().cappo);
+      if (!g) return;
+      commit(g.start.bench, g.start.cappo, {
+        nav: [{ id: 'home' }],
+        pending: null,
+        selectedWire: null,
+        modal: null,
+        activeScenario: id,
+        drawer: false,
+        guide: { g, skipped: [], done: false },
+        focus: { kind: 'fit', n: get().focus.n + 1 },
+      });
+    },
+    stopGuide: () => set({ guide: null }),
+    guideShow: (i) => {
+      const st = get();
+      const step = st.guide?.g.steps[i];
+      if (!step) return;
+      const r = applyStep(step, st.bench, st.cappo);
+      commit(r.bench, r.cappo, step.kind === 'power' ? { nav: [{ id: 'home' }] } : {});
+    },
+    guideSkip: (i) => {
+      const gd = get().guide;
+      if (gd) set({ guide: { ...gd, skipped: [...gd.skipped, i] } });
+    },
+    guideFinish: () => {
+      const gd = get().guide;
+      if (gd) set({ guide: { ...gd, done: true } });
+    },
     message: null,
 
     addDevice: (type) => {
@@ -297,6 +336,7 @@ export const useApp = create<AppState>((set, get) => {
         selectedWire: null,
         modal: null,
         activeScenario: null,
+        guide: null,
         focus: { kind: 'fit', n: get().focus.n + 1 },
       });
     },
@@ -311,6 +351,7 @@ export const useApp = create<AppState>((set, get) => {
         modal: null,
         activeScenario: id,
         drawer: false,
+        guide: null,
         focus: { kind: 'fit', n: get().focus.n + 1 },
       });
     },

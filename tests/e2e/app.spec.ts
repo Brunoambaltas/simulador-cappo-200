@@ -428,3 +428,63 @@ test('busca e favoritos: digitar o que quer fazer, marcar ☆ e ver em Meus favo
   await expect(page.locator('.scen', { hasText: '13. Calibrar manômetro' })).toBeVisible();
   expect(errs).toEqual([]);
 });
+
+test('modo guiado: passo a passo com "Me mostra" até concluir o cenário 22', async ({ page }) => {
+  const errs = watchErrors(page);
+  await fresh(page);
+  await page.getByRole('tab', { name: 'Cenários' }).click();
+  const card = page.locator('.scen', { hasText: '22.' });
+  await card.getByRole('button', { name: /Modo guiado/ }).click();
+  const guia = page.getByTestId('guia');
+  await expect(guia).toContainText('Passo 1 de');
+  await expect(guia).toContainText('Ligue “RTD A” do Indicador');
+  await expect(page.locator('[data-wire]')).toHaveCount(0);
+  let seenPower = false;
+  for (let n = 0; n < 20; n++) {
+    if (await guia.getByRole('button', { name: 'Concluir' }).isVisible()) break;
+    if ((await page.evaluate(() => document.documentElement.dataset.guide)) === 'power') seenPower = true;
+    await guia.getByRole('button', { name: 'Me mostra' }).click();
+    await page.waitForTimeout(150);
+  }
+  expect(seenPower).toBe(true);
+  await expect(page.locator('[data-wire]')).toHaveCount(3);
+  await expect(page.getByTestId('assistente').locator('[data-nivel="erro"]')).toHaveCount(0);
+  await guia.getByRole('button', { name: 'Concluir' }).click();
+  await expect(guia).toContainText('Parabéns');
+  await guia.getByRole('button', { name: 'Fechar' }).click();
+  await expect(guia).toHaveCount(0);
+  expect(errs).toEqual([]);
+});
+
+test('modo guiado: ligação feita à mão também avança o passo', async ({ page }) => {
+  await fresh(page);
+  await page.getByRole('tab', { name: 'Cenários' }).click();
+  await page
+    .locator('.scen', { hasText: '22.' })
+    .getByRole('button', { name: /Modo guiado/ })
+    .click();
+  const guia = page.getByTestId('guia');
+  await expect(guia).toContainText('Passo 1 de');
+  await expect(page.locator('[data-ref="cappo:out3"]')).toHaveClass(/flash/);
+  await page.locator('[data-ref="ti1:i+"]').click();
+  await page.locator('[data-ref="cappo:out3"]').click({ force: true });
+  await expect(guia).toContainText('Passo 2 de');
+  await expect(guia).toContainText('Muito bem');
+  await guia.getByRole('button', { name: 'Pular passo' }).click();
+  await expect(guia).toContainText('Passo 3 de');
+  await guia.getByRole('button', { name: 'Sair do modo guiado' }).click();
+  await expect(guia).toHaveCount(0);
+});
+
+test('favoritos também nos equipamentos', async ({ page }) => {
+  await fresh(page);
+  await page.getByRole('tab', { name: 'Equipamentos' }).click();
+  await page
+    .getByRole('button', { name: 'Marcar Indicador de temperatura de painel como favorito' })
+    .first()
+    .click();
+  await expect(page.locator('.fav-list')).toContainText('Meus favoritos (1)');
+  await page.reload();
+  await page.getByRole('tab', { name: 'Equipamentos' }).click();
+  await expect(page.locator('.fav-list')).toContainText('Indicador de temperatura');
+});

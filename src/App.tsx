@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useApp } from './store/store';
 import { AlertModal } from './ui/AlertModal';
 import { UpdatePrompt } from './ui/UpdatePrompt';
+import { GuidePanel } from './ui/GuidePanel';
 import { Assistant } from './ui/Assistant';
 import { Bench } from './ui/Bench';
 import { SidePanel } from './ui/SidePanel';
@@ -33,6 +34,7 @@ export function App() {
         >
           <Bench />
           <Assistant />
+          <GuidePanel />
         </div>
       </div>
       <AlertModal />
