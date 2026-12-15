@@ -117,9 +117,11 @@ function Colors() {
 }
 
 /* ── Probe 1–3 (manual 6.3): grade TIPO/TAG/COEF A–R0/TESTE/Sair + resumo ── */
-const KIND_LABEL: Record<ProbeKind, string> = { Pt100: 'Pt 100 IEC', 'TC R': 'TC R', 'TC S': 'TC S' };
+export const KIND_LABEL: Record<ProbeKind, string> = { Pt100: 'Pt 100 IEC', 'TC R': 'TC R', 'TC S': 'TC S' };
 /** Rascunho da probe em edição: só vai para a configuração ao responder SIM em "Deseja salvar?". */
 const probeDraft: { n: number; p: ProbeCfg | null; test: string | null } = { n: 0, p: null, test: null };
+/** probe em edição (para o modo guiado) */
+export const probeInEdit = () => (probeDraft.p ? { n: probeDraft.n, p: probeDraft.p } : null);
 export function startProbeEdit(n: 1 | 2 | 3) {
   probeDraft.n = n;
   probeDraft.p = { ...cfg().probes[n - 1] };
@@ -280,7 +282,7 @@ function ProbeAux() {
 }
 
 /* ── Autorampa ── */
-const RAMP_TYPES: [RampType, string][] = [
+export const RAMP_TYPES: [RampType, string][] = [
   ['ma', 'CORRENTE'],
   ['v', 'TENSÃO (mV)'],
   ['tc', 'TERMOPAR'],

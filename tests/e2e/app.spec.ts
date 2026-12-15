@@ -439,14 +439,16 @@ test('modo guiado: passo a passo com "Me mostra" até concluir o cenário 22', a
   await expect(guia).toContainText('Passo 1 de');
   await expect(guia).toContainText('Ligue “RTD A” do Indicador');
   await expect(page.locator('[data-wire]')).toHaveCount(0);
-  let seenPower = false;
-  for (let n = 0; n < 20; n++) {
-    if (await guia.getByRole('button', { name: 'Concluir' }).isVisible()) break;
-    if ((await page.evaluate(() => document.documentElement.dataset.guide)) === 'power') seenPower = true;
-    await guia.getByRole('button', { name: 'Me mostra' }).click();
-    await page.waitForTimeout(150);
-  }
-  expect(seenPower).toBe(true);
+  // fios e liga: "Fazer por mim"; na tela do CAPPO: "Me mostra" toca sozinho, um botão por vez
+  for (let n = 0; n < 4; n++) await guia.getByRole('button', { name: 'Fazer por mim' }).click();
+  await expect(guia).toContainText('Escolha a função da Saída: SAÍDA › TERMO RESISTÊNCIA');
+  await expect(page.locator('.guide-tap')).toHaveCount(1);
+  await expect(page.getByTestId('guia-dica')).toContainText('Toque em SAÍDA');
+  await guia.getByRole('button', { name: 'Me mostra' }).click();
+  await expect(guia).toContainText('digite 0 °C', { timeout: 10_000 });
+  await guia.getByRole('button', { name: 'Me mostra' }).click();
+  await expect(guia.getByRole('button', { name: 'Concluir' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('ch2')).toContainText('0.0');
   await expect(page.locator('[data-wire]')).toHaveCount(3);
   await expect(page.getByTestId('assistente').locator('[data-nivel="erro"]')).toHaveCount(0);
   await guia.getByRole('button', { name: 'Concluir' }).click();
@@ -470,7 +472,7 @@ test('modo guiado: ligação feita à mão também avança o passo', async ({ pa
   await page.locator('[data-ref="cappo:out3"]').click({ force: true });
   await expect(guia).toContainText('Passo 2 de');
   await expect(guia).toContainText('Muito bem');
-  await guia.getByRole('button', { name: 'Pular passo' }).click();
+  await guia.getByRole('button', { name: 'Fazer por mim' }).click();
   await expect(guia).toContainText('Passo 3 de');
   await guia.getByRole('button', { name: 'Sair do modo guiado' }).click();
   await expect(guia).toHaveCount(0);
@@ -511,4 +513,52 @@ test('com o CAPPO ligado, cada tecla da tela faz um bipe', async ({ page }) => {
     await page.waitForTimeout(150);
     expect(await count()).toBe(++before);
   }
+});
+
+test('modo guiado nos 23 cenários: seguindo só o que pisca chega ao fim', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errs = watchErrors(page);
+  await fresh(page);
+  await page.getByRole('tab', { name: 'Cenários' }).click();
+  const guia = page.getByTestId('guia');
+  for (let i = 0; i < 23; i++) {
+    await page
+      .locator('.scen')
+      .nth(i)
+      .getByRole('button', { name: /Modo guiado/ })
+      .click();
+    await expect(guia).toContainText('Passo 1 de');
+    let taps = 0;
+    for (let n = 0; n < 400; n++) {
+      if (await guia.getByRole('button', { name: 'Concluir' }).isVisible()) break;
+      const text = (await guia.locator('.guide-text').textContent()) ?? '';
+      if (
+        text.startsWith('Ligue “') ||
+        text.startsWith('Ligue a') ||
+        text.startsWith('Encaixe') ||
+        text.startsWith('Coloque um jumper') ||
+        /^Ligue .* ao /.test(text)
+      ) {
+        // fios: o teste de fios já é feito em outro lugar; aqui foca na tela do CAPPO
+        await guia.getByRole('button', { name: 'Fazer por mim' }).click();
+      } else {
+        const tapEl = page.locator('.guide-tap');
+        await expect(tapEl, `cenário ${i + 1}: nada piscando em “${text}”`).toHaveCount(1, { timeout: 3000 });
+        await tapEl.click();
+        taps++;
+      }
+      await page.waitForTimeout(60);
+    }
+    await expect(guia.getByRole('button', { name: 'Concluir' }), `cenário ${i + 1}`).toBeVisible();
+    expect(taps, `cenário ${i + 1}`).toBeGreaterThan(1);
+    await expect(
+      page.getByTestId('assistente').locator('[data-nivel="erro"]'),
+      `cenário ${i + 1}`,
+    ).toHaveCount(0);
+    await guia.getByRole('button', { name: 'Concluir' }).click();
+    await guia.getByRole('button', { name: 'Fechar' }).click();
+    if (await page.getByRole('tab', { name: 'Cenários' }).isHidden())
+      await page.getByRole('button', { name: 'Abrir painel' }).click();
+  }
+  expect(errs).toEqual([]);
 });

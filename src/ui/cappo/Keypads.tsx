@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { tr } from '../../engine/cappo';
 import { decimalsOf, formatValue } from '../../engine/format';
+import { kpApply } from '../../engine/keypad';
 import { useApp } from '../../store/store';
 import { Title, useLang } from './Common';
 
@@ -25,10 +26,7 @@ export function NumKeypad(p: {
   const [err, setErr] = useState(false);
   const fmt = (v: number) => (p.exp ? v.toExponential(4) : formatValue(v, p.res));
   const typeAt = (k: string) => {
-    if (cur < 0 || cur >= txt.length) {
-      if (txt.length < 14) setTxt((t) => (t.endsWith('e') && k === '0' ? t : t + k));
-      return;
-    }
+    if (cur < 0 || cur >= txt.length) return setTxt((t) => kpApply(t, k));
     let i = cur;
     while (i < txt.length && !/\d/.test(txt[i])) i++;
     if (i >= txt.length) return (setTxt(txt + k), setCur(-1));
@@ -66,14 +64,11 @@ export function NumKeypad(p: {
       case 'ESC':
         return pop();
       case '±':
-        return setTxt((t) => (t.startsWith('-') ? t.slice(1) : '-' + t));
       case 'EXP':
-        return setTxt((t) => (t.includes('e') || !t ? t : t + 'e'));
+        return setTxt((t) => kpApply(t, k));
       case '.':
         if (cur >= 0) return;
-        return setTxt((t) =>
-          t.includes('.') || t.includes('e') ? t : t === '' || t === '-' ? t + '0.' : t + '.',
-        );
+        return setTxt((t) => kpApply(t, k));
       default:
         typeAt(k);
     }
@@ -115,7 +110,7 @@ export function NumKeypad(p: {
             <span>{p.unit}</span>
           </div>
         </div>
-        <div className="disp" data-testid="kp-display">
+        <div className="disp" data-testid="kp-display" data-txt={cur < 0 ? txt : '\u0000'}>
           {txt ? shown : <span style={{ opacity: 0.45 }}>{fmt(p.initial)}</span>}
           <span className="u">{p.unit}</span>
         </div>
@@ -166,8 +161,13 @@ export function AlphaKeypad(p: {
   return (
     <>
       <Title back={false}>{p.title}</Title>
-      <div className="kp ab" role="group" aria-label="Teclado alfanumérico">
-        <div className="disp" style={{ fontSize: 18 }} data-testid="ab-display">
+      <div
+        className="kp ab"
+        role="group"
+        aria-label="Teclado alfanumérico"
+        data-mode={sym ? 'sym' : lower ? 'lower' : 'upper'}
+      >
+        <div className="disp" style={{ fontSize: 18 }} data-testid="ab-display" data-txt={txt}>
           {p.mask ? '•'.repeat(txt.length) : txt}
           <span style={{ animation: 'blink 1s steps(2) infinite' }}>▏</span>
         </div>

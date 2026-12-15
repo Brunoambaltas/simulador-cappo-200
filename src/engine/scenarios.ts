@@ -416,11 +416,11 @@ export const SCENARIOS: Scenario[] = [
       dev('refProbe', 'std1', 460, 290, {
         kind: 'Pt100',
         coefs: certificateCoefs('Pt100'),
-        tag: 'PT-PADRAO',
+        tag: 'PT-PADR',
       }),
     ],
     () => [w('std1:A1', C('in1')), w('std1:A2', C('in2')), w('std1:B1', C('in3')), w('std1:B2', C('in4'))],
-    (s) => withProbe(s, 1, 'Pt100', 'PT-PADRAO'),
+    (s) => withProbe(s, 1, 'Pt100', 'PT-PADR'),
   ),
   scenario(
     's18',
@@ -434,10 +434,10 @@ export const SCENARIOS: Scenario[] = [
     ],
     () => [
       dev('oven', 'oven1', 440, 20, { setpoint: 600, temp: 600 }),
-      dev('refProbe', 'std1', 460, 290, { kind: 'TC S', coefs: certificateCoefs('TC S'), tag: 'TCS-PADRAO' }),
+      dev('refProbe', 'std1', 460, 290, { kind: 'TC S', coefs: certificateCoefs('TC S'), tag: 'TCS-PADR' }),
     ],
     () => [w('std1:+', C('in2')), w('std1:-', C('in3'))],
-    (s) => withProbe(s, 2, 'TC S', 'TCS-PADRAO'),
+    (s) => withProbe(s, 2, 'TC S', 'TCS-PADR'),
   ),
   scenario(
     's19',
