@@ -308,7 +308,9 @@ function TxTemp({ d }: { d: DeviceOf<'txTemp'> }) {
           ? '—— sem alim.'
           : tx.burnout
             ? 'BURNOUT 21mA'
-            : `${br(tx.pv ?? 0, 1)}°C ${br(tx.mA, 2)}mA`}
+            : tx.short
+              ? `CURTO ${br(tx.mA, 2)}mA`
+              : `${br(tx.pv ?? 0, 1)}°C ${br(tx.mA, 2)}mA`}
       </div>
       <div className="row">
         <select
@@ -364,7 +366,7 @@ function Indicator({ d }: { d: DeviceOf<'indicator'> }) {
   return (
     <div className="dev-body" {...stop}>
       <div className="lcd red" aria-label="Display do indicador">
-        {!r || r.open ? 'OPEN' : `${br(r.pv!, 1)} °C`}
+        {r?.short ? 'CURTO' : !r || r.open ? 'OPEN' : `${br(r.pv!, 1)} °C`}
       </div>
       <div className="row">
         <select

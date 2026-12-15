@@ -839,6 +839,18 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
         continue;
       }
     }
+    if (tr?.powered && tr.short)
+      out.push(
+        mk(
+          `${d.id}-short`,
+          'aviso',
+          'Sensor do transmissor em curto',
+          'Os lados A e B do Pt100 estão no mesmo ponto: o transmissor vai para 3,6 mA (falha de sensor).',
+          'RTD A (vermelho) no borne 3 e RTD B (branco) no borne 1 da SAÍDA.',
+          [C('out3'), C('out1')],
+          [`${d.id}:i+`, `${d.id}:i-`],
+        ),
+      );
     if (tr?.powered && tr.burnout)
       out.push(
         mk(

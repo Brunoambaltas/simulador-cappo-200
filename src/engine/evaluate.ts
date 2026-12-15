@@ -36,6 +36,8 @@ export interface TxReading {
   mA: number;
   powered: boolean;
   burnout: boolean;
+  /** sensor Pt100 em curto: vai para 3,6 mA (NAMUR NE43) */
+  short: boolean;
   overRange: boolean;
   loop: LoopResult;
 }
@@ -54,7 +56,7 @@ export interface Evaluation {
   inLoop?: LoopResult;
   tx: Record<string, TxReading>;
   valve: Record<string, { mA: number; pos: number; loop: LoopResult }>;
-  indicator: Record<string, { pv: number | null; open: boolean }>;
+  indicator: Record<string, { pv: number | null; open: boolean; short: boolean }>;
   cp: Record<string, { bar: number; over: boolean; slot: CpSlot | null }>;
   pressureAt: (ref: TerminalRef) => number;
   /** manômetros sob teste: pressão real (bar) e indicação (bar) */
@@ -326,25 +328,31 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
     if (threeWire && N(`${devId}:ia`) !== p) return { pv: null, exc };
     const r = resistanceBetween(els, N, p, n);
     if (r.ohms === null || r.ohms > 2000) return { pv: null, exc, reversed: r.reversed };
+    // abaixo de ~10 Ω (≈ −220 °C) o Pt100 está em curto (fios A e B no mesmo ponto)
+    if (r.ohms < 10) return { pv: null, exc, short: true };
     return { pv: rtdTemperature('Pt100 IEC', r.ohms), exc, sim: !!r.sim };
   };
 
   /* ── transmissores ── */
   const tx: Evaluation['tx'] = {};
-  const txSet: Record<string, { set: number; pv: number | null; burnout: boolean; over: boolean }> = {};
+  const txSet: Record<
+    string,
+    { set: number; pv: number | null; burnout: boolean; short?: boolean; over: boolean }
+  > = {};
   for (const d of byType(bench, 'txTemp')) {
     const r = readSensor(d.id, d.props.input, d.props.tcType, EXC_TX, d.props.wires === 3);
     const { lo, hi, zeroErr, spanErr } = d.props;
     let set: number;
     let over = false;
-    if (r.pv === null) set = 21;
+    if (r.short) set = 3.6;
+    else if (r.pv === null) set = 21;
     else {
       const f = (r.pv - lo) / (hi - lo);
       set = 4 + 16 * f + zeroErr + spanErr * f;
       if (set > 20.5) ((set = 20.5), (over = true));
       if (set < 3.8) ((set = 3.8), (over = true));
     }
-    txSet[d.id] = { set, pv: r.pv, burnout: r.pv === null, over };
+    txSet[d.id] = { set, pv: r.pv, burnout: r.pv === null && !r.short, short: !!r.short, over };
     els.push({
       id: `${d.id}/tx`,
       owner: d.id,
@@ -398,7 +406,16 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
     const el = els.find((e) => e.id === `${id}/tx`)!;
     const loop = loopCurrent(els, N, el);
     const mA = Math.max(0, loop.mA);
-    tx[id] = { pv: t.pv, set: t.set, mA, powered: mA > 0.5, burnout: t.burnout, overRange: t.over, loop };
+    tx[id] = {
+      pv: t.pv,
+      set: t.set,
+      mA,
+      powered: mA > 0.5,
+      burnout: t.burnout,
+      short: !!t.short,
+      overRange: t.over,
+      loop,
+    };
   }
   const valve: Evaluation['valve'] = {};
   for (const d of byType(bench, 'valve')) {
@@ -414,7 +431,7 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
   const indicator: Evaluation['indicator'] = {};
   for (const d of byType(bench, 'indicator')) {
     const r = readSensor(d.id, d.props.input, d.props.tcType, EXC_IND, d.props.wires === 3);
-    indicator[d.id] = { pv: r.pv, open: r.pv === null };
+    indicator[d.id] = { pv: r.pv, open: r.pv === null && !r.short, short: !!r.short };
   }
 
   /* ── conversores I/P (geram pressão a partir da corrente) ── */

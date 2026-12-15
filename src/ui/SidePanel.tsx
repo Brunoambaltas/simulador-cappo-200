@@ -260,6 +260,10 @@ function Help() {
       <h2>Novidades desta versão</h2>
       <ul>
         <li>
+          Pt100 em curto (fios A e B no mesmo borne): o indicador mostra <b>CURTO</b> e o transmissor vai a{' '}
+          <b>3,6 mA</b>, como um instrumento real.
+        </li>
+        <li>
           <b>Pt100 a 3 fios</b> também no transmissor (cenário 23). A 3 fios, os dois vermelhos vão juntos no
           borne 3 da SAÍDA e o branco no borne 1.
         </li>

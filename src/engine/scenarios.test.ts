@@ -351,6 +351,40 @@ describe('montagem fio a fio', () => {
       expect(errs()).toEqual([]);
       for (const t of [0, 100, 200]) expect(pv(t)).toBeCloseTo(t, 6);
     });
+  it('Pt100 em curto (A e B no mesmo borne): indicador mostra CURTO e transmissor vai a 3,6 mA', () => {
+    const c0 = defaultCappo();
+    const cappo = {
+      ...c0,
+      input: { ...c0.input, fn: 'ma' as const, loop: 'PASSIVO' as const },
+      output: { ...c0.output, fn: 'rtd' as const, rtdCurve: 'Pt100 IEC' as const, value: 100 },
+      rt: { ...c0.rt, power: 'on' as const },
+    };
+    const ind = makeDevice('indicator', 'ti1', 400, 0);
+    const tx = makeDevice('txTemp', 'tt1', 400, 300);
+    Object.assign(tx.props, { input: 'Pt100' });
+    const bench: Bench = {
+      devices: [cappoDevice(), ind, tx],
+      wires: [
+        { id: 'a', a: 'ti1:i+', b: C('out3'), kind: 'cabo' },
+        { id: 'b', a: 'ti1:i-', b: C('out3'), kind: 'cabo' },
+        { id: 'c', a: 'tt1:+', b: C('in1'), kind: 'cabo' },
+        { id: 'd', a: 'tt1:-', b: C('in2'), kind: 'cabo' },
+      ],
+      ambient: 23,
+    };
+    let ev = evaluate(bench, cappo);
+    expect(ev.indicator.ti1).toMatchObject({ pv: null, open: false, short: true });
+    bench.wires = bench.wires.filter((w) => w.a.startsWith('tt1'));
+    bench.wires.push(
+      { id: 'e', a: 'tt1:i+', b: C('out1'), kind: 'cabo' },
+      { id: 'f', a: 'tt1:i-', b: C('out1'), kind: 'cabo' },
+    );
+    ev = evaluate(bench, cappo);
+    expect(ev.tx.tt1.short).toBe(true);
+    expect(ev.tx.tt1.burnout).toBe(false);
+    expect(ev.tx.tt1.mA).toBeCloseTo(3.6, 3);
+    expect(diagnose(bench, cappo, ev).some((d) => d.titulo === 'Sensor do transmissor em curto')).toBe(true);
+  });
   it('sensor Pt100 a 3 fios da bancada ligado direto no transmissor a 3 fios', () => {
     const c0 = defaultCappo();
     const tx = makeDevice('txTemp', 'd1', 400, 0);
