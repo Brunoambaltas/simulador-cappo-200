@@ -33,7 +33,14 @@ function tone(freq: number, ms: number, vol: number, type: OscillatorType = 'squ
 }
 
 /** Bipe curto do toque na tela (volume 0–100). */
-export const beep = (volume: number) => tone(2700, 45, volume / 100);
+let lastBeep = 0;
+export const beep = (volume: number) => {
+  // um toque = um bipe, mesmo que dois manipuladores chamem
+  const now = Date.now();
+  if (now - lastBeep < 90) return;
+  lastBeep = now;
+  tone(2700, 45, volume / 100);
+};
 /** Som de alerta de ligação errada. */
 export const alertSound = () => {
   tone(520, 160, 0.6, 'sawtooth');

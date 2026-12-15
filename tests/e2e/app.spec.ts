@@ -488,3 +488,27 @@ test('favoritos também nos equipamentos', async ({ page }) => {
   await page.getByRole('tab', { name: 'Equipamentos' }).click();
   await expect(page.locator('.fav-list')).toContainText('Indicador de temperatura');
 });
+
+test('com o CAPPO ligado, cada tecla da tela faz um bipe', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { beeps: number };
+    w.beeps = 0;
+    const orig = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...a: Parameters<typeof orig>) {
+      if (this.frequency.value === 2700) w.beeps++;
+      return orig.apply(this, a);
+    };
+  });
+  await fresh(page);
+  await page.getByRole('tab', { name: 'Cenários' }).click();
+  await page.locator('.scen').nth(6).getByRole('button', { name: 'Ligações + configurar CAPPO' }).click();
+  const count = () => page.evaluate(() => (window as unknown as { beeps: number }).beeps);
+  await page.getByTestId('ch2').click();
+  await page.waitForTimeout(150);
+  let before = await count();
+  for (const k of ['1', '2', '3', 'C']) {
+    await screen(page).getByRole('button', { name: k, exact: true }).click();
+    await page.waitForTimeout(150);
+    expect(await count()).toBe(++before);
+  }
+});

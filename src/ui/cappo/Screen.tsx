@@ -1,6 +1,7 @@
 import ecilLogo from '../../assets/ecil-logo.png';
 import { tr, VERSION } from '../../engine/cappo';
 import { useApp } from '../../store/store';
+import { beep } from '../../store/sound';
 import { Dialog, Help, List } from './Common';
 import { ConfigPage } from './ConfigPages';
 import { Graph } from './Graph';
@@ -142,7 +143,12 @@ export function CappoScreen() {
       style={{ filter: `brightness(${0.55 + (bright / 100) * 0.45})` }}
       data-testid="cappo-screen"
       data-screen={top.id}
-      onPointerDownCapture={() => dimmed && touch()}
+      onPointerDownCapture={(e) => {
+        if (dimmed) touch();
+        // toda tecla da tela bipa com o CAPPO ligado (volume da Config)
+        else if ((e.target as Element).closest('button, select, input, [role="button"], .msg'))
+          beep(useApp.getState().cappo.config.volume);
+      }}
     >
       {body}
       {msg && (

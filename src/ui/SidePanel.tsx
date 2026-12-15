@@ -370,47 +370,6 @@ function Help() {
         Mostra em tempo real o que está certo (✓), informações (i), avisos (!) e erros (!). O botão <b>ver</b>{' '}
         faz piscar os bornes corretos. Ligação errada abre um alerta com o jeito de corrigir.
       </p>
-      <h2>Novidades desta versão</h2>
-      <ul>
-        <li>
-          <b>Modo guiado</b> (opcional): em cada cenário, toque em <b>🧭 Modo guiado</b>. O simulador mostra
-          um passo por vez, pisca os bornes certos e avança sozinho quando você acerta. Travou? Toque em{' '}
-          <b>Me mostra</b>.
-        </li>
-        <li>
-          <b>Favoritos nos equipamentos</b>: toque na <b>☆</b> ao lado do equipamento e ele aparece no topo da
-          lista.
-        </li>
-        <li>
-          <b>Busca</b> no topo do painel: digite o que quer fazer (ex.: “calibrar transmissor Pt100”) e veja
-          os cenários e equipamentos. Toque na <b>☆</b> para guardar o cenário em <b>Meus favoritos</b>.
-        </li>
-        <li>
-          Pt100 em curto (fios A e B no mesmo borne): o indicador mostra <b>CURTO</b> e o transmissor vai a{' '}
-          <b>3,6 mA</b>, como um instrumento real.
-        </li>
-        <li>
-          <b>Pt100 a 3 fios</b> também no transmissor (cenário 23). A 3 fios, os dois vermelhos vão juntos no
-          borne 3 da SAÍDA e o branco no borne 1.
-        </li>
-        <li>
-          <b>Baixar manual do CAPPO 200</b> (PDF) no topo de Como usar.
-        </li>
-        <li>
-          <b>Aviso de nova versão</b> ao abrir, com “Atualizar agora” ou “Mais tarde”; e o botão{' '}
-          <b>Verificar atualização</b> (final desta página) com a data e hora (Brasília) da última
-          atualização.
-        </li>
-        <li>
-          <b>Meu kit</b>: marque os equipamentos que você tem e veja os testes possíveis.
-        </li>
-        <li>
-          <b>Probe 1/2/3</b> como no manual: Pt100 IEC sempre a 4 fios (bornes 1-2 e 3-4) ou termopar R/S (+
-          no 2, − no 3), com coeficientes A, B, C e R0 do certificado. <b>PROBE AUX</b> = Smart Probe no topo.
-        </li>
-        <li>Novos equipamentos: manômetro, multímetro, conversor I/P e sensor padrão calibrado.</li>
-        <li>Pt100 a 2 fios (manual): sensor entre os bornes 2 e 3, jumper 1-2 e Entrada em 3 FIOS.</li>
-      </ul>
       <h2>Norma dos sensores</h2>
       <p>
         Termopares ANSI MC96.1: o negativo é sempre <b style={{ color: '#d32020' }}>vermelho</b> (R e S: +
