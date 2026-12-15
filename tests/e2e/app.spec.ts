@@ -403,3 +403,28 @@ test('Como usar tem o link Baixar manual do CAPPO 200 (PDF do site)', async ({ p
     'https://brunoambaltas.github.io/simulador-cappo-200/Manual_CAPPO_200.pdf',
   );
 });
+
+test('busca e favoritos: digitar o que quer fazer, marcar ☆ e ver em Meus favoritos', async ({ page }) => {
+  const errs = watchErrors(page);
+  await fresh(page);
+  const box = page.getByRole('searchbox', { name: 'Buscar o que você quer fazer' });
+  await box.fill('calibrar transmissor pt100 3 fios');
+  const card = page.locator('.scen', { hasText: '23. Calibrar transmissor com Pt100 a 3 fios' });
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: /Marcar .* como favorito/ }).click();
+  await card.getByRole('button', { name: 'Ligações + configurar CAPPO' }).click();
+  await expect(page.locator('[data-wire]')).toHaveCount(5);
+  await page.getByRole('button', { name: 'Limpar busca' }).click();
+  await page.getByRole('tab', { name: 'Cenários' }).click();
+  await expect(page.locator('.fav-list')).toContainText('Meus favoritos (1)');
+  await expect(page.locator('.fav-list .scen').first()).toContainText('23. Calibrar transmissor');
+  // favorito fica guardado ao reabrir
+  await page.reload();
+  await page.getByRole('tab', { name: 'Cenários' }).click();
+  await expect(page.locator('.fav-list')).toContainText('Meus favoritos (1)');
+  await box.fill('xyz');
+  await expect(page.locator('.search-empty')).toBeVisible();
+  await page.locator('.chips button', { hasText: 'manômetro' }).click();
+  await expect(page.locator('.scen', { hasText: '13. Calibrar manômetro' })).toBeVisible();
+  expect(errs).toEqual([]);
+});

@@ -1685,3 +1685,92 @@ select:focus-visible,
   padding: 8px 12px;
   font-weight: 700;
 }
+
+/* ── busca ── */
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 10px 0;
+  padding: 0 8px;
+  border: 1.5px solid #ccd;
+  border-radius: 10px;
+  background: #fff;
+}
+.search-box:focus-within {
+  border-color: var(--tema);
+  box-shadow: 0 0 0 3px #3f5f4b22;
+}
+.search-box input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  border: 0;
+  outline: none;
+  font-size: 14.5px;
+  background: transparent;
+}
+.search-box input::-webkit-search-cancel-button {
+  display: none;
+}
+.search-box button {
+  border: 0;
+  background: none;
+  font-size: 16px;
+  color: #777;
+  min-width: 32px;
+  min-height: 32px;
+}
+.search-results h2,
+.fav-list h2 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #666;
+  margin: 6px 0 6px;
+}
+.search-empty p {
+  font-size: 13.5px;
+  color: #555;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chips button {
+  border: 1px solid var(--tema);
+  color: var(--tema);
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  min-height: 34px;
+}
+/* ── favoritos ── */
+.scen-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.scen-head h3 {
+  flex: 1;
+}
+.fav {
+  border: 0;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+  color: #9aa;
+  min-width: 36px;
+  min-height: 36px;
+  margin: -6px -6px 0 0;
+}
+.fav.on {
+  color: #e0a800;
+}
+.fav-tip {
+  font-size: 12.5px;
+  color: #666;
+  margin: 0 0 8px;
+}

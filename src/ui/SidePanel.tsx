@@ -1,5 +1,7 @@
 import { SPECS, type DeviceSpec } from '../engine/catalog';
-import { SCENARIOS } from '../engine/scenarios';
+import { SCENARIOS, type Scenario } from '../engine/scenarios';
+import { searchDevices, searchScenarios } from '../engine/search';
+import { toggleFavorite, useFavorites } from './favorites';
 import { checkForUpdate, manualInApp, manualUrl, versionLabel, type UpdateResult } from '../remote';
 import type { DeviceType } from '../engine/types';
 import { isNarrow, useApp } from '../store/store';
@@ -181,33 +183,125 @@ function Kit() {
   );
 }
 
-function Scen() {
+function ScenarioCard({
+  sc,
+  open,
+  setOpen,
+}: {
+  sc: Scenario;
+  open: string | null;
+  setOpen: (id: string) => void;
+}) {
   const load = useApp((s) => s.loadScenario);
   const active = useApp((s) => s.activeScenario);
+  const favs = useFavorites();
+  const fav = favs.includes(sc.id);
+  return (
+    <article className={'scen' + (active === sc.id ? ' active' : '')}>
+      <div className="scen-head">
+        <h3>{sc.title}</h3>
+        <button
+          className={'fav' + (fav ? ' on' : '')}
+          aria-pressed={fav}
+          aria-label={fav ? `Tirar ${sc.title} dos favoritos` : `Marcar ${sc.title} como favorito`}
+          title={fav ? 'Tirar dos favoritos' : 'Marcar como favorito'}
+          onClick={() => toggleFavorite(sc.id)}
+        >
+          {fav ? '★' : '☆'}
+        </button>
+      </div>
+      <p>{sc.summary}</p>
+      <div className="btns">
+        <button onClick={() => (load(sc.id, 'equip'), setOpen(sc.id))}>Só equipamentos</button>
+        <button onClick={() => (load(sc.id, 'wires'), setOpen(sc.id))}>Montar ligações</button>
+        <button className="primary" onClick={() => (load(sc.id, 'full'), setOpen(sc.id))}>
+          Ligações + configurar CAPPO
+        </button>
+      </div>
+      <details open={open === sc.id || active === sc.id}>
+        <summary style={{ cursor: 'pointer', fontSize: 13, marginTop: 6 }}>Passos</summary>
+        <ol>
+          {sc.steps.map((st, i) => (
+            <li key={i}>{st}</li>
+          ))}
+        </ol>
+      </details>
+    </article>
+  );
+}
+
+function Scen() {
   const [open, setOpen] = useState<string | null>(null);
+  const favs = useFavorites();
+  const favList = SCENARIOS.filter((sc) => favs.includes(sc.id));
   return (
     <div>
+      {favList.length > 0 && (
+        <section className="fav-list">
+          <h2>★ Meus favoritos ({favList.length})</h2>
+          {favList.map((sc) => (
+            <ScenarioCard key={sc.id} sc={sc} open={open} setOpen={setOpen} />
+          ))}
+          <h2>Todos os cenários</h2>
+        </section>
+      )}
+      {favList.length === 0 && (
+        <p className="fav-tip">
+          Toque na estrela <b>☆</b> de um cenário para guardá-lo em <b>Meus favoritos</b>, no topo desta
+          lista.
+        </p>
+      )}
       {SCENARIOS.map((sc) => (
-        <article key={sc.id} className={'scen' + (active === sc.id ? ' active' : '')}>
-          <h3>{sc.title}</h3>
-          <p>{sc.summary}</p>
-          <div className="btns">
-            <button onClick={() => (load(sc.id, 'equip'), setOpen(sc.id))}>Só equipamentos</button>
-            <button onClick={() => (load(sc.id, 'wires'), setOpen(sc.id))}>Montar ligações</button>
-            <button className="primary" onClick={() => (load(sc.id, 'full'), setOpen(sc.id))}>
-              Ligações + configurar CAPPO
-            </button>
-          </div>
-          <details open={open === sc.id || active === sc.id}>
-            <summary style={{ cursor: 'pointer', fontSize: 13, marginTop: 6 }}>Passos</summary>
-            <ol>
-              {sc.steps.map((st, i) => (
-                <li key={i}>{st}</li>
-              ))}
-            </ol>
-          </details>
-        </article>
+        <ScenarioCard key={sc.id} sc={sc} open={open} setOpen={setOpen} />
       ))}
+    </div>
+  );
+}
+
+const EXAMPLES = ['calibrar transmissor pt100 3 fios', 'termopar no forno', 'manômetro', 'válvula 4-20 mA'];
+
+function SearchResults({ q, setQ }: { q: string; setQ: (q: string) => void }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const add = useApp((s) => s.addDevice);
+  const scen = searchScenarios(q);
+  const devs = searchDevices(q);
+  return (
+    <div className="search-results" aria-live="polite">
+      {scen.length > 0 && <h2>Cenários ({scen.length})</h2>}
+      {scen.map(({ item }) => (
+        <ScenarioCard key={item.id} sc={item} open={open} setOpen={setOpen} />
+      ))}
+      {devs.length > 0 && <h2>Equipamentos</h2>}
+      {devs.map(({ item: t }) => (
+        <button
+          key={t}
+          className="equip-btn"
+          onClick={() => add(t)}
+          aria-label={`Adicionar ${SPECS[t].name}`}
+        >
+          <div>
+            <b>{SPECS[t].name}</b>
+            <span>{SPECS[t].description}</span>
+          </div>
+          <span className="plus" aria-hidden>
+            +
+          </span>
+        </button>
+      ))}
+      {!scen.length && !devs.length && (
+        <div className="search-empty">
+          <p>
+            Nada encontrado para “<b>{q}</b>”. Tente com outras palavras, por exemplo:
+          </p>
+          <div className="chips">
+            {EXAMPLES.map((e) => (
+              <button key={e} onClick={() => setQ(e)}>
+                {e}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -260,6 +354,10 @@ function Help() {
       <h2>Novidades desta versão</h2>
       <ul>
         <li>
+          <b>Busca</b> no topo do painel: digite o que quer fazer (ex.: “calibrar transmissor Pt100”) e veja
+          os cenários e equipamentos. Toque na <b>☆</b> para guardar o cenário em <b>Meus favoritos</b>.
+        </li>
+        <li>
           Pt100 em curto (fios A e B no mesmo borne): o indicador mostra <b>CURTO</b> e o transmissor vai a{' '}
           <b>3,6 mA</b>, como um instrumento real.
         </li>
@@ -306,6 +404,7 @@ export function SidePanel() {
   const drawer = useApp((s) => s.drawer);
   const setDrawer = useApp((s) => s.setDrawer);
   const setSideHidden = useApp((s) => s.setSideHidden);
+  const [q, setQ] = useState('');
   return (
     <aside className={'side' + (drawer ? ' open' : '')} aria-label="Painel lateral">
       <div className="tabs" role="tablist">
@@ -317,7 +416,12 @@ export function SidePanel() {
             ['help', 'Como usar'],
           ] as const
         ).map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={panel === id} onClick={() => setPanel(id)}>
+          <button
+            key={id}
+            role="tab"
+            aria-selected={!q.trim() && panel === id}
+            onClick={() => (setQ(''), setPanel(id))}
+          >
             {label}
           </button>
         ))}
@@ -330,11 +434,32 @@ export function SidePanel() {
           «
         </button>
       </div>
+      <div className="search-box" role="search">
+        <span aria-hidden="true">🔍</span>
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="O que você quer fazer? Ex.: calibrar transmissor Pt100"
+          aria-label="Buscar o que você quer fazer"
+        />
+        {q && (
+          <button aria-label="Limpar busca" onClick={() => setQ('')}>
+            ✕
+          </button>
+        )}
+      </div>
       <div className="side-body">
-        {panel === 'equip' && <Equip />}
-        {panel === 'kit' && <Kit />}
-        {panel === 'scen' && <Scen />}
-        {panel === 'help' && <Help />}
+        {q.trim() ? (
+          <SearchResults q={q} setQ={setQ} />
+        ) : (
+          <>
+            {panel === 'equip' && <Equip />}
+            {panel === 'kit' && <Kit />}
+            {panel === 'scen' && <Scen />}
+            {panel === 'help' && <Help />}
+          </>
+        )}
       </div>
     </aside>
   );
