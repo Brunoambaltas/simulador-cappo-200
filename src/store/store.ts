@@ -18,7 +18,7 @@ import type {
   TerminalRef,
   Wire,
 } from '../engine/types';
-import { rewireRtd } from '../engine/rewire';
+import { rewireInstrument, rewireRtd } from '../engine/rewire';
 import { clearSaved, load, save } from './persist';
 import { applyStep, buildGuide, type Guide } from '../engine/guide';
 import { alertSound, beep } from './sound';
@@ -280,6 +280,16 @@ export const useApp = create<AppState>((set, get) => {
       if (dev?.type === 'rtd' && nw && nw !== dev.props.wires) {
         const r = rewireRtd({ ...st.bench, devices }, st.cappo, id, nw);
         if (r) return commit(r.bench, r.cappo);
+      }
+      // indicador/transmissor Pt100 na SAÍDA: trocar 2/3 fios refaz as ligações (3 → 1)
+      if (
+        (dev?.type === 'indicator' || dev?.type === 'txTemp') &&
+        dev.props.input === 'Pt100' &&
+        nw &&
+        nw !== dev.props.wires
+      ) {
+        const b = rewireInstrument({ ...st.bench, devices }, id, nw as 2 | 3);
+        if (b) return commit(b, st.cappo);
       }
       // remove fios de bornes que deixaram de existir (ex.: RTD de 4 → 3 fios)
       const valid = new Set(devices.flatMap((d) => terminalsOf(d).map((t) => t.ref)));
