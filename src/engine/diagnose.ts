@@ -1325,17 +1325,34 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
         ),
       );
   }
-  if (on && ev.out.loop && !ev.out.loop.closed && eo.kind === 'ma')
-    out.push(
-      mk(
-        'outloop',
-        'info',
-        'Malha da SAÍDA aberta',
-        'A Saída em Corrente não tem carga ligada.',
-        'Passivo: carga+ no borne 1 e carga− no borne 2 da SAÍDA.',
-        [C('out1'), C('out2')],
-      ),
+  if (on && ev.out.loop && !ev.out.loop.closed && eo.kind === 'ma') {
+    const cargas = bench.devices.filter(
+      (d) =>
+        d.type !== 'cappo' &&
+        d.type !== 'supply24' &&
+        [...nets.terminals.values()].some(
+          (t) => t.deviceId === d.id && t.kind === 'eletrico' && cap(t.ref).some((b) => b.startsWith('out')),
+        ),
     );
+    const pronta = cargas.length > 0 && cargas.every((d) => !hasFree(d.id));
+    const refs = [C('out1'), C('out2'), C('out3')];
+    if (!(pronta && out.some((x) => x.nivel === 'erro' && refs.some((r) => x.bornesEnvolvidos.includes(r)))))
+      out.push(
+        mk(
+          'outloop',
+          pronta ? 'erro' : 'info',
+          'Malha da SAÍDA aberta',
+          pronta
+            ? 'A carga está ligada, mas a corrente não circula: algum fio está no borne errado.'
+            : 'A Saída em Corrente não tem carga ligada.',
+          o.loop === 'ATIVO'
+            ? 'Loop ATIVO: − da carga no borne 2, borne 3 no − da fonte e + da fonte no + da carga.'
+            : 'Loop PASSIVO: + da carga no borne 1 e − da carga no borne 2 da SAÍDA.',
+          [C('out1'), C('out2')],
+          pronta ? refs : [],
+        ),
+      );
+  }
 
   /* ── Turbina ── */
   for (const d of devs('turbine')) {
@@ -1436,36 +1453,52 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
           'erro',
           'Contato do pressostato na ENTRADA',
           'No Switch Teste o contato vai na SAÍDA; a ENTRADA fica para a pressão (CP).',
-          'C e NA nos bornes 2 e 3 da SAÍDA.',
-          [C('out2'), C('out3')],
+          'C e NA nos bornes 1 e 2 da SAÍDA.',
+          [C('out1'), C('out2')],
           envol,
         ),
       );
       continue;
     }
-    if ((!Cc.length || !NA.length) && (has(Cc, 'out2', 'out3') || has(NA, 'out2', 'out3'))) {
+    if ((!Cc.length || !NA.length) && (has(Cc, 'out1', 'out2') || has(NA, 'out1', 'out2'))) {
       out.push(
         mk(
           `${d.id}-half`,
           'info',
           'Pressostato: falta um fio',
           'O contato ligado está no borne certo; falta o outro.',
-          'C e NA nos bornes 2 e 3 da SAÍDA.',
-          [C('out2'), C('out3')],
+          'C e NA nos bornes 1 e 2 da SAÍDA.',
+          [C('out1'), C('out2')],
           envol,
         ),
       );
       continue;
     }
-    if (!(has(Cc, 'out2', 'out3') && has(NA, 'out2', 'out3'))) {
+    const pair = (a: string, b: string) =>
+      Cc.length === 1 && NA.length === 1 && [Cc[0], NA[0]].sort().join() === [a, b].sort().join();
+    if (pair('out2', 'out3')) {
+      out.push(
+        mk(
+          `${d.id}-energ`,
+          'erro',
+          'Contato seco nos bornes 2 e 3',
+          'Os bornes 2 e 3 são para contato energizado (com tensão até 24 Vdc). O contato do pressostato é seco: o CAPPO não percebe ele abrir e fechar ali.',
+          'C e NA nos bornes 1 e 2 da SAÍDA (manual 8.10).',
+          [C('out1'), C('out2')],
+          envol,
+        ),
+      );
+      continue;
+    }
+    if (!pair('out1', 'out2')) {
       out.push(
         mk(
           `${d.id}-bad`,
           'erro',
           'Contato no borne errado',
-          'O Switch Teste lê o contato entre os bornes 2 e 3 da SAÍDA.',
-          'C e NA nos bornes 2 e 3 da SAÍDA.',
-          [C('out2'), C('out3')],
+          'No Switch Teste, contato seco vai entre os bornes 1 e 2 da SAÍDA.',
+          'C e NA nos bornes 1 e 2 da SAÍDA.',
+          [C('out1'), C('out2')],
           envol,
         ),
       );
@@ -1610,7 +1643,7 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
         out.push(
           mk(
             `${d.id}-bad`,
-            'info',
+            P.length && M.length ? 'erro' : 'info',
             'Multímetro: confira os bornes',
             'A tensão da SAÍDA sai entre os bornes 2 (+) e 3 (−).',
             'V (vermelho) no borne 2 e COM (preto) no borne 3 da SAÍDA.',
@@ -1935,6 +1968,106 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
         'Inverta os dois fios na SAÍDA: lado que excita no borne 3.',
         [C('out3'), C('out1')],
         [C('out1'), C('out3')],
+      ),
+    );
+
+  /* ── Verificações gerais de posição dos fios (manual 5.1 e 5.2) ── */
+  const lado = (b: string) => (b.startsWith('in') ? 'ENTRADA' : 'SAÍDA');
+  const num = (b: string) => b.replace(/\D/g, '');
+  const jaTemErro = (refs: string[]) =>
+    out.some((x) => x.nivel === 'erro' && refs.some((r) => x.bornesEnvolvidos.includes(r)));
+  // a) dois fios de polaridades diferentes do mesmo equipamento no mesmo borne do CAPPO = curto
+  const baseLabel = (l: string) => l.replace(/\s*\d+$/, '').trim();
+  for (const d of bench.devices) {
+    if (d.type === 'cappo') continue;
+    const porBorne = new Map<string, Terminal[]>();
+    for (const t of nets.terminals.values()) {
+      if (t.deviceId !== d.id || t.kind !== 'eletrico') continue;
+      if (!bench.wires.some((w) => w.a === t.ref || w.b === t.ref)) continue;
+      for (const b of cap(t.ref)) porBorne.set(b, [...(porBorne.get(b) ?? []), t]);
+    }
+    for (const [b, ts] of porBorne) {
+      const labels = [...new Set(ts.map((t) => baseLabel(t.label)))];
+      if (labels.length < 2 || !/^(in|out)\d$/.test(b)) continue;
+      const refs = ts.map((t) => t.ref);
+      if (jaTemErro(refs)) continue;
+      out.push(
+        mk(
+          `${d.id}-mesmo-${b}`,
+          'erro',
+          'Dois fios no mesmo borne',
+          `${ts.map((t) => `“${t.label}”`).join(' e ')} do ${specOf(d.type).short} estão juntos no borne ${num(b)} da ${lado(b)}: o equipamento fica em curto.`,
+          'Cada fio vai num borne diferente; confira o esquema de ligação do cenário ou do manual.',
+          [C(b)],
+          [...refs, C(b)],
+        ),
+      );
+    }
+  }
+  /** equipamentos (fora o CAPPO) ligados a algum borne deste canal, com todos os fios já ligados */
+  const ligadosNo = (canal: 'in' | 'out') =>
+    bench.devices.filter(
+      (d) =>
+        d.type !== 'cappo' &&
+        d.type !== 'supply24' &&
+        [...nets.terminals.values()].some(
+          (t) => t.deviceId === d.id && t.kind === 'eletrico' && cap(t.ref).some((b) => b.startsWith(canal)),
+        ),
+    );
+  const prontos = (ds: Device[]) => ds.length > 0 && ds.every((d) => !hasFree(d.id));
+  const vazio = (b: string) => !bench.wires.some((w) => w.a === C(b) || w.b === C(b));
+  // b) ENTRADA lendo ABERTO com a ligação terminada: qual borne falta para a função escolhida
+  if (on && ev.ch1.status === 'open' && prontos(ligadosNo('in'))) {
+    const probePt = inp.fn === 'probe' && s.config.probes[inp.probe - 1].type === 'Pt100';
+    const quatro = (inp.fn === 'rtd' || inp.fn === 'ohm') && inp.wires === 4;
+    const need =
+      probePt || quatro
+        ? ['in1', 'in2', 'in3', 'in4']
+        : inp.fn === 'rtd' || inp.fn === 'ohm'
+          ? ['in1', 'in2', 'in3']
+          : ['in2', 'in3'];
+    const faltam = need.filter(vazio);
+    const esquema =
+      probePt || quatro
+        ? 'A 4 fios: um lado do sensor nos bornes 1 e 2, o outro lado nos bornes 3 e 4 da ENTRADA.'
+        : inp.fn === 'rtd' || inp.fn === 'ohm'
+          ? 'A 3 fios: um lado do sensor nos bornes 1 e 2, o outro no borne 3. A 2 fios: jumper 1-2 e sensor entre os bornes 2 e 3.'
+          : 'Sinal + no borne 2 e − no borne 3 da ENTRADA.';
+    if (!jaTemErro(need.map(C)))
+      out.push(
+        mk(
+          'in-aberta',
+          faltam.length ? 'aviso' : 'erro',
+          'ENTRADA lendo ABERTO',
+          faltam.length
+            ? `Para esta função falta fio no borne ${faltam.map(num).join(' e ')} da ENTRADA.`
+            : 'Há fios em todos os bornes, mas o circuito não fecha: algum fio está no borne errado.',
+          esquema,
+          need.map(C),
+          need.map(C),
+        ),
+      );
+  }
+  // c) ENTRADA em corrente sem corrente com a ligação terminada
+  if (
+    on &&
+    inp.fn === 'ma' &&
+    ev.ch1.status === 'ok' &&
+    Math.abs(ev.ch1.base) < 0.5 &&
+    prontos(ligadosNo('in')) &&
+    !jaTemErro(['in1', 'in2', 'in3'].map(C))
+  )
+    out.push(
+      mk(
+        'in-ma-zero',
+        'erro',
+        'Malha da ENTRADA sem corrente',
+        'O CAPPO não vê corrente: a malha não fecha pelos bornes da ENTRADA.',
+        inp.loop === 'PASSIVO'
+          ? 'Loop PASSIVO: + do transmissor no borne 1 e − no borne 2 da ENTRADA (o CAPPO alimenta).'
+          : 'Loop ATIVO: +24 V da fonte no + do transmissor, − do transmissor no borne 2 e borne 3 no 0 V da fonte.',
+        inp.loop === 'PASSIVO' ? [C('in1'), C('in2')] : [C('in2'), C('in3')],
+        inp.loop === 'PASSIVO' ? [C('in1'), C('in2')] : [C('in2'), C('in3')],
       ),
     );
 

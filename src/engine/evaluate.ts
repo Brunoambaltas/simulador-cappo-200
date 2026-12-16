@@ -684,7 +684,8 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
     }
   }
   if (on && o.fn === 'switch') {
-    const r = resistanceBetween(els, N, N(C('out2')), N(C('out3')));
+    // manual 8.10: contato seco entre os bornes 1 e 2 da SAÍDA (2 e 3 só para contato energizado)
+    const r = resistanceBetween(els, N, N(C('out1')), N(C('out2')));
     out.switchClosed = r.ohms !== null && r.ohms < 10;
   }
 

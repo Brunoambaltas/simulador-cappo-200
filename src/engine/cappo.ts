@@ -296,7 +296,7 @@ export const OUT_MENU: MenuItem<OutMenuId>[][] = [
       pt: 'SWITCH TESTE',
       en: 'SWITCH TEST',
       icon: 'SW',
-      help: 'Calibração de termostatos e pressostatos: contato nos bornes 2 e 3 da SAÍDA. Mostra OPEN/CLOSED e memoriza a Entrada em cada transição.',
+      help: 'Calibração de termostatos e pressostatos: contato seco nos bornes 1 e 2 da SAÍDA (contato energizado, até 24 Vdc, nos bornes 2 e 3). Mostra OPEN/CLOSED e memoriza a Entrada em cada transição.',
     },
     {
       id: 'escalaX',
