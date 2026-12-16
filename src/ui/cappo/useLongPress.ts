@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 
-/** Toque curto → onClick; manter 1,5 s → onLong (ajuda embutida do CAPPO). */
-export function useLongPress(onClick: () => void, onLong?: () => void, ms = 1500) {
+/** Toque curto → onClick; manter 3 s → onLong (ajuda embutida do CAPPO, manual 5.4). */
+export function useLongPress(onClick: () => void, onLong?: () => void, ms = 3000) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fired = useRef(false);
   const clear = () => {

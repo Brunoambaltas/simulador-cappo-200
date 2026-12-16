@@ -131,6 +131,9 @@ export function NumKeypad(p: {
   );
 }
 
+/** Tamanhos do cabeçalho (manual 6.2): X1 2×30, X2 2×15, X3 1×11, X4 1×8 caracteres. */
+export const HEADER_MAX = [60, 30, 11, 8] as const;
+
 const ROWS_UP = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 const SYMS = ['-', '.', '/', '%', '°', '²', '³', '_', '+', '('];
 
@@ -149,9 +152,10 @@ export function AlphaKeypad(p: {
   const [lower, setLower] = useState(false);
   const [sym, setSym] = useState(false);
   const [size, setSize] = useState<1 | 2 | 3 | 4>(p.size ?? 2);
+  const max = p.sizes ? HEADER_MAX[size - 1] : p.max;
   const add = (c: string) => {
     touch();
-    if (txt.length < p.max) setTxt(txt + c);
+    if (txt.length < max) setTxt(txt + c);
   };
   const chars = sym
     ? [...SYMS, ')', ':', '#', '*', '=', ' ', '<', '>']
@@ -178,7 +182,7 @@ export function AlphaKeypad(p: {
                 key={n}
                 className={'s-btn' + (size === n ? ' on' : '')}
                 style={{ flex: 1 }}
-                onClick={() => (touch(), setSize(n))}
+                onClick={() => (touch(), setSize(n), setTxt((t) => t.slice(0, HEADER_MAX[n - 1])))}
               >
                 X{n}
               </button>

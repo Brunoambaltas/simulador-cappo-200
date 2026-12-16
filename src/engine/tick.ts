@@ -63,7 +63,8 @@ export function tickCappo(s: CappoState, bench: Bench, ev: Evaluation, dt: numbe
   if (rt.power !== 'on') return { ...s, rt };
   rt.clock += dt;
 
-  if (rt.battery <= 3.0 && !charging) return { ...s, rt: { ...rt, power: 'shutdown' } };
+  // manual 6.9: LED pisca em 3,2 V e o CAPPO desliga em 3,1 V ("BATERIA BAIXA")
+  if (rt.battery <= 3.1 && !charging) return { ...s, rt: { ...rt, power: 'shutdown' } };
 
   // Autorampa
   if (s.output.fn === 'autoramp' && rt.ramp.phase !== 'PARADA' && rt.ramp.phase !== 'FINALIZADA') {

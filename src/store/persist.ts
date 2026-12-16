@@ -1,4 +1,8 @@
+import { CFG_MENU, defaultConfig } from '../engine/cappo';
 import { terminalsOf } from '../engine/catalog';
+
+/** manual 6.11: só os 9 ícones da página 1 da Config (sem LANGUAGE) podem ser bloqueados */
+const LOCKABLE_CFG = CFG_MENU[0].filter((m) => m.id !== 'lang').map((m) => `cfg:${m.id}`);
 import type { Bench, CappoState } from '../engine/types';
 
 const KEY = 'simulador-cappo-200:v2';
@@ -38,6 +42,24 @@ export function load(): Saved | null {
         if (p.rj !== 'INT' && p.rj !== 'EXT') p.rj = 'INT';
         p.tag = String(p.tag ?? '').slice(0, 8);
       }
+    // versões antigas: Autorampa sem TC/loop próprios, Escala X só mA/V, senha alfanumérica
+    const def = defaultConfig();
+    s.config.ramp = { ...def.ramp, ...s.config.ramp };
+    const ex = { ...def.escalaX, ...s.config.escalaX } as CappoState['config']['escalaX'] & { type: string };
+    if (!['mV210', 'mV2100', 'V20', 'mA'].includes(ex.type)) ex.type = 'V20';
+    ex.unit = String(ex.unit ?? '').slice(0, 4);
+    s.config.escalaX = ex;
+    const pr = { ...def.protection, ...s.config.protection };
+    if (!/^\d{1,6}$/.test(pr.password)) pr.password = def.protection.password;
+    pr.locked = (pr.locked ?? []).filter((k) => LOCKABLE_CFG.includes(k));
+    s.config.protection = pr;
+    s.config.header = { ...def.header, ...s.config.header };
+    s.config.header.text = String(s.config.header.text ?? '').slice(
+      0,
+      [60, 30, 11, 8][s.config.header.size - 1] ?? 11,
+    );
+    s.config.freqOutAmp = Math.round(s.config.freqOutAmp ?? 5);
+    if (s.config.pulseOut) s.config.pulseOut.amp = Math.round(s.config.pulseOut.amp ?? 5);
     return s;
   } catch {
     return null;

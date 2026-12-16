@@ -35,7 +35,7 @@ export const RTD_RANGES: Record<RtdCurve, { min: number; max: number; res: numbe
   'Pt100 JIS': { min: -200, max: 600, res: 0.01 },
   'Pt100 SAMA': { min: -200, max: 600, res: 0.01 },
   'Pt1000 IEC': { min: -200, max: 600, res: 0.01 },
-  Cu10: { min: -100, max: 260, res: 0.01 },
+  Cu10: { min: -100, max: 260, res: 0.1 },
   Ni120: { min: -80, max: 260, res: 0.01 },
 };
 

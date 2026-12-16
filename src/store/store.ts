@@ -47,10 +47,11 @@ export type Screen =
       initial: string;
       max: number;
       sizes?: boolean;
+      size?: 1 | 2 | 3 | 4;
       mask?: boolean;
       ok: (s: string, size?: 1 | 2 | 3 | 4) => void;
     }
-  | { id: 'cfg'; page: string }
+  | { id: 'cfg'; page: string; snap?: string }
   | { id: 'help'; title: string; text: string }
   | { id: 'graph' }
   | { id: 'message'; text: string; sub?: string };

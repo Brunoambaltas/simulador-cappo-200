@@ -58,7 +58,7 @@ function Intro() {
         <li>ENTRADA (canal 1): mede TC, RTD, mA, V, Ω, frequência, pulso, pressão e probe.</li>
         <li>SAÍDA (canal 2): gera/simula TC, RTD, mA, V, Ω, frequência e pulso, ou vira 2ª entrada.</li>
       </ul>
-      <p style={{ margin: 0 }}>Mantenha um ícone pressionado por 1,5 s para ver a ajuda dele.</p>
+      <p style={{ margin: 0 }}>Mantenha um ícone pressionado por 3 s para ver a ajuda dele.</p>
       <button className="s-btn" style={{ minHeight: 40 }} onClick={pop}>
         OK
       </button>
@@ -68,6 +68,7 @@ function Intro() {
 
 export function CappoScreen() {
   const power = useApp((s) => s.cappo.rt.power);
+  const lowBat = useApp((s) => s.cappo.rt.battery <= 3.1);
   const dimmed = useApp((s) => s.cappo.rt.dimmed);
   const bright = useApp((s) => s.cappo.config.brightness);
   const lang = useApp((s) => s.cappo.config.lang);
@@ -90,7 +91,7 @@ export function CappoScreen() {
     return (
       <div className="scr" data-testid="cappo-screen" data-screen="shutdown">
         <div className="msg red">
-          <div>{tr('shutdown1', lang)}</div>
+          <div>{tr(lowBat ? 'lowBattery' : 'shutdown1', lang)}</div>
           <div>{tr('shutdown2', lang)}</div>
         </div>
       </div>
@@ -120,7 +121,7 @@ export function CappoScreen() {
       body = <AlphaKeypad key={nav.length} {...top} />;
       break;
     case 'cfg':
-      body = <ConfigPage page={top.page} />;
+      body = <ConfigPage page={top.page} snap={top.snap} />;
       break;
     case 'help':
       body = <Help title={top.title} text={top.text} />;

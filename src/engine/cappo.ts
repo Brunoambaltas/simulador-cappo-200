@@ -9,6 +9,7 @@ import type {
   EscalaXCfg,
   InFn,
   OutFn,
+  RampCfg,
   RampType,
   VRange,
 } from './types';
@@ -29,10 +30,53 @@ export const OHM_RANGES = {
   4000: { min: 0, max: 4000, res: 0.01 },
 } as const;
 export const MA_RES = 0.0001;
-export const PRESS_MODULES = {
-  20: { min: -1, max: 20, res: 0.001 },
-  2: { min: -1, max: 2, res: 0.0001 },
-} as const;
+/** Módulos de pressão externos (manual 3, tabela "Módulo de Pressão Externo"); res em bar. */
+export interface PressModule {
+  fs: number;
+  abs: boolean;
+  min: number;
+  res: number;
+  label: string;
+}
+export const PRESS_MODULES: PressModule[] = [
+  { fs: 0.1, abs: false, min: -0.1, res: 1e-6, label: '−100 a 100 mbar' },
+  { fs: 0.5, abs: false, min: -0.5, res: 1e-5, label: '−500 a 500 mbar' },
+  { fs: 2, abs: false, min: -1, res: 1e-5, label: '−1 a 2 bar' },
+  { fs: 2, abs: true, min: 0, res: 1e-5, label: '0 a 2 bar (ABS)' },
+  { fs: 10, abs: false, min: -1, res: 1e-4, label: '−1 a 10 bar' },
+  { fs: 20, abs: false, min: -1, res: 1e-4, label: '−1 a 20 bar' },
+  { fs: 20, abs: true, min: 0, res: 1e-4, label: '0 a 20 bar (ABS)' },
+  { fs: 40, abs: false, min: -1, res: 1e-3, label: '−1 a 40 bar' },
+  { fs: 70, abs: false, min: 0, res: 1e-3, label: '0 a 70 bar' },
+  { fs: 150, abs: false, min: 0, res: 1e-3, label: '0 a 150 bar' },
+  { fs: 350, abs: false, min: 0, res: 1e-2, label: '0 a 350 bar' },
+  { fs: 700, abs: false, min: 0, res: 1e-2, label: '0 a 700 bar' },
+  { fs: 1000, abs: false, min: 0, res: 1e-2, label: '0 a 1000 bar' },
+];
+export const pressModule = (fs: number, abs = false): PressModule =>
+  PRESS_MODULES.find((m) => m.fs === fs && m.abs === !!abs) ?? PRESS_MODULES[5];
+/** pressão atmosférica somada pelos módulos absolutos (bar) */
+export const P_ATM = 1.01325;
+
+/** Resolução da frequência por faixa (manual 3: 1–999 Hz 0,001; 1000–9999 Hz 0,01; 10000–50000 Hz 0,1). */
+export const freqRes = (hz: number) => (hz < 1000 ? 0.001 : hz < 10000 ? 0.01 : 0.1);
+
+/** Faixa do sinal da Escala X por TIPO (manual 6.5). */
+export function escalaXSignal(e: EscalaXCfg): { min: number; max: number; res: number; unit: string } {
+  if (e.type === 'mA') return { min: 0, max: e.loop === 'ATIVO' ? 51 : 21, res: MA_RES, unit: 'mA' };
+  const r = V_RANGES[e.type];
+  return { min: r.min, max: r.max, res: r.res, unit: r.unit };
+}
+export const escalaXTypeLabel = (e: EscalaXCfg) =>
+  e.type === 'mA'
+    ? `CORRENTE ${e.loop}`
+    : e.type === 'mV210'
+      ? '200 mV'
+      : e.type === 'mV2100'
+        ? '2000 mV'
+        : '20 V';
+/** limites do display da Escala X: ±999999 com o ponto decimal escolhido (3 casas → ±999.999) */
+export const escalaXDispLimit = (dec: number) => 999999 / 10 ** dec;
 
 export const rgb = (r: number, g: number, b: number): C565 => ({ r, g, b });
 export const c565css = (c: C565) =>
@@ -65,8 +109,31 @@ export function defaultConfig(): CappoConfig {
       { type: 'TC S', rj: 'INT', tag: 'TCS-01', A: 0, B: 0, C: 0, R0: 0 },
       { type: 'TC R', rj: 'INT', tag: 'TCR-01', A: 0, B: 0, C: 0, R0: 0 },
     ],
-    ramp: { type: 'ma', start: 4, end: 20, step: 4, tUp: 2, tDown: 2, holdHigh: 3, holdLow: 3, cycles: 1 },
-    escalaX: { type: 'mA', rangeLo: 4, rangeHi: 20, dispLo: 0, dispHi: 100, unit: '%', fn: 'LINEAR' },
+    ramp: {
+      type: 'ma',
+      tcType: 'K',
+      rj: 'INT',
+      loop: 'PASSIVO',
+      start: 4,
+      end: 20,
+      step: 4,
+      tUp: 2,
+      tDown: 2,
+      holdHigh: 3,
+      holdLow: 3,
+      cycles: 1,
+    },
+    escalaX: {
+      type: 'mA',
+      loop: 'PASSIVO',
+      dec: 2,
+      rangeLo: 4,
+      rangeHi: 20,
+      dispLo: 0,
+      dispHi: 100,
+      unit: '%',
+      fn: 'LINEAR',
+    },
     rjExt: { ch1: 0, ch2: 0 },
     leakTime: 30,
     batSave: { dim: 2, off: 10 },
@@ -165,7 +232,7 @@ export const IN_MENU: MenuItem<InFn>[][] = [
       pt: 'ESCALA X',
       en: 'X SCALE',
       icon: 'X',
-      help: 'Lê mA ou V e converte para a unidade de engenharia configurada em Config › Escala X.',
+      help: 'Lê o sinal escolhido em Config › Escala X (200 mV, 2000 mV, 20 V ou corrente com loop) e mostra na unidade de engenharia.',
     },
     {
       id: 'pressure',
@@ -303,7 +370,7 @@ export const OUT_MENU: MenuItem<OutMenuId>[][] = [
       pt: 'ESCALA X',
       en: 'X SCALE',
       icon: 'X',
-      help: 'Digite o valor em unidade de engenharia; o CAPPO gera o mA/V correspondente.',
+      help: 'Digite o valor em unidade de engenharia; o CAPPO gera o mV, V ou mA configurado em Config › Escala X.',
     },
     {
       id: 'probeAux',
@@ -357,7 +424,7 @@ export const CFG_MENU: MenuItem<CfgId>[][] = [
       pt: 'ESCALA X',
       en: 'X SCALE',
       icon: 'X',
-      help: 'Faixa do sinal, faixa de display, unidade e função.',
+      help: 'TIPO (200 mV, 2000 mV, 20 V, corrente), RANGE, DISPLAY com ponto decimal, unidade de até 4 caracteres e função.',
     },
     { id: 'unit', pt: 'UNIDADE', en: 'UNIT', icon: 'U', help: '°C/°F e unidade de pressão.' },
     {
@@ -395,7 +462,7 @@ export const CFG_MENU: MenuItem<CfgId>[][] = [
       pt: 'PROTEÇÃO',
       en: 'PROTECTION',
       icon: 'PW',
-      help: 'Senha que bloqueia e libera ícones.',
+      help: 'Senha numérica (até 6 dígitos) que bloqueia ou libera os 9 ícones da página 1 do Menu Configuração.',
     },
     {
       id: 'freqOut',
@@ -464,7 +531,7 @@ export function outputSpec(out: ChannelOut, cfg: CappoConfig): ValueSpec | null 
       return { ...r, unit: 'Ω' };
     }
     case 'freq':
-      return { min: 1, max: 50000, res: 0.01, unit: 'Hz' };
+      return { min: 1, max: 50000, res: 0.001, unit: 'Hz' };
     case 'pulse':
       return { min: 1, max: 99999, res: 1, unit: 'pulsos' };
     case 'escalaX': {
@@ -472,7 +539,7 @@ export function outputSpec(out: ChannelOut, cfg: CappoConfig): ValueSpec | null 
       return {
         min: Math.min(e.dispLo, e.dispHi),
         max: Math.max(e.dispLo, e.dispHi),
-        res: 0.01,
+        res: 10 ** -e.dec,
         unit: e.unit,
       };
     }
@@ -524,8 +591,10 @@ export function effectiveOutput(s: CappoState): EffectiveOut {
     case 'pulse':
       return { kind: o.fn, value: o.value };
     case 'escalaX': {
-      const x = escalaXInverse(o.value, s.config.escalaX);
-      return s.config.escalaX.type === 'mA' ? { kind: 'ma', value: x } : { kind: 'v', value: x * 1000 };
+      const e = s.config.escalaX;
+      const x = escalaXInverse(o.value, e);
+      if (e.type === 'mA') return { kind: 'ma', value: x };
+      return { kind: 'v', value: e.type === 'V20' ? x * 1000 : x };
     }
     case 'autoramp': {
       const t: RampType = s.config.ramp.type;
@@ -534,6 +603,47 @@ export function effectiveOutput(s: CappoState): EffectiveOut {
     }
     default:
       return { kind: 'none', value: 0 };
+  }
+}
+
+/** Loop e termopar que os bornes da Saída usam (autorampa e Escala X têm os seus na Config). */
+export function outLoop(s: CappoState): ChannelOut['loop'] {
+  if (s.output.fn === 'autoramp') return s.config.ramp.loop;
+  if (s.output.fn === 'escalaX') return s.config.escalaX.loop;
+  return s.output.loop;
+}
+export function outTc(s: CappoState): { tcType: ChannelOut['tcType']; rj: ChannelOut['rj'] } {
+  if (s.output.fn === 'autoramp') return { tcType: s.config.ramp.tcType, rj: s.config.ramp.rj };
+  return { tcType: s.output.tcType, rj: s.output.rj };
+}
+
+/** Limites do teclado da Autorampa por TIPO (°C para TC/RTD). */
+export function rampSpec(r: RampCfg): { min: number; max: number; res: number } {
+  switch (r.type) {
+    case 'tc':
+      return TC_RANGES[r.tcType];
+    case 'rtd':
+      return RTD_RANGES['Pt100 IEC'];
+    case 'ma':
+      return { min: 0, max: 51, res: MA_RES };
+    case 'v':
+      return { min: V_RANGES.mV2100.min, max: V_RANGES.mV2100.max, res: V_RANGES.mV2100.res };
+    case 'ohm':
+      return { min: 0, max: 4000, res: OHM_RANGES[4000].res };
+  }
+}
+export function rampTypeLabel(r: RampCfg): string {
+  switch (r.type) {
+    case 'tc':
+      return `TC ${r.tcType} Rj ${r.rj === 'INT' ? 'Interna' : 'Externa'}`;
+    case 'rtd':
+      return 'Pt 100 IEC';
+    case 'ma':
+      return `mA Loop ${r.loop === 'ATIVO' ? 'Ativo' : 'Passivo'}`;
+    case 'v':
+      return 'TENSÃO (mV)';
+    case 'ohm':
+      return 'RESISTÊNCIA';
   }
 }
 
@@ -585,6 +695,7 @@ const DICT = {
   saved: ['GRAVADO', 'SAVED'],
   loopOpen: ['MALHA ABERTA', 'OPEN LOOP'],
   help: ['AJUDA', 'HELP'],
+  lowBattery: ['BATERIA BAIXA', 'LOW BATTERY'],
 } as const;
 
 export type TextKey = keyof typeof DICT;

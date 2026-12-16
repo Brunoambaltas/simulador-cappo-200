@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PRESS_MODULES } from '../../engine/cappo';
 import { br } from '../../engine/format';
 import { certificateCoefs, probePtResistance, probeTcEmf, type ProbeKind } from '../../engine/probe';
 import { astmTolerance, rtdResistance } from '../../engine/rtd';
@@ -588,12 +589,19 @@ function CpModule({ d }: { d: DeviceOf<'cpModule'> }) {
   return (
     <div className="dev-body" {...stop}>
       <select
-        value={d.props.fs}
+        value={`${d.props.fs}${d.props.abs ? 'A' : ''}`}
         aria-label="Faixa do módulo"
-        onChange={(e) => set({ fs: +e.target.value as 20 })}
+        onChange={(e) => {
+          const v = e.target.value;
+          set({ fs: parseFloat(v), abs: v.endsWith('A') });
+        }}
       >
-        <option value={20}>−1 a 20 bar</option>
-        <option value={2}>−1 a 2 bar</option>
+        {/* as 13 faixas do manual (tabela "Módulo de Pressão Externo") */}
+        {PRESS_MODULES.map((m) => (
+          <option key={m.label} value={`${m.fs}${m.abs ? 'A' : ''}`}>
+            {m.label}
+          </option>
+        ))}
       </select>
       <div style={{ fontSize: 11, marginTop: 3 }}>
         {c?.slot ? `Em ${c.slot}` : 'Plugue solto'}

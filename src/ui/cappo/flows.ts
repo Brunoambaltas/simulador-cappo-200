@@ -14,7 +14,7 @@ import {
 import { TC_TYPES } from '../../engine/thermocouple';
 import type { InFn, VRange } from '../../engine/types';
 import { useApp, type Screen } from '../../store/store';
-import { startProbeEdit } from './ConfigPages';
+import { openCfgPage, startHeaderEdit, startProbeEdit } from './ConfigPages';
 
 const S = () => useApp.getState();
 const push = (s: Screen) => S().push(s);
@@ -33,6 +33,14 @@ const tcList = (title: string, pick: (i: number) => void) =>
     pick,
   });
 const L = () => S().cappo.config.lang;
+/** Perguntas das caixas de diálogo como no manual (7.x e 8.x). */
+export const Q = {
+  rj: 'SELECIONE A JUNTA DE REFERÊNCIA',
+  loop: 'SELECIONE O TIPO DO LOOP DA CORRENTE',
+  wires: 'SELECIONE O NÚMERO DE FIOS DA LIGAÇÃO',
+  cp: 'SELECIONE O MÓDULO DE PRESSÃO',
+  leak: 'PARA O LEAK TESTE, CH1 DEVE SER CP1 OU CP2',
+};
 
 export const VR_KEYS: VRange[] = ['mV210', 'mV2100', 'V20'];
 
@@ -59,7 +67,7 @@ export function selectIn(id: InFn) {
         ask(
           ['INTERNA', 'EXTERNA'],
           (j) => (set({ fn: 'tc', tcType: TC_TYPES[i], rj: j ? 'EXT' : 'INT' }), done()),
-          'JUNTA DE REFERÊNCIA',
+          Q.rj,
         ),
       );
     case 'rtd':
@@ -67,13 +75,13 @@ export function selectIn(id: InFn) {
       return ask(
         ['3 FIOS', '4 FIOS'],
         (j) => (set({ fn: 'rtd', rtdCurve: 'Pt100 IEC', wires: j ? 4 : 3 }), done()),
-        'PT100 IEC',
+        Q.wires,
       );
     case 'ma':
       return ask(
         ['PASSIVO', 'ATIVO'],
         (j) => (set({ fn: 'ma', loop: j ? 'ATIVO' : 'PASSIVO' }), done()),
-        'LOOP',
+        Q.loop,
       );
     case 'v':
       return list(
@@ -86,15 +94,11 @@ export function selectIn(id: InFn) {
         ask(
           ['3 FIOS', '4 FIOS'],
           (j) => (set({ fn: 'ohm', ohmRange: i ? 4000 : 500, wires: j ? 4 : 3 }), done()),
+          Q.wires,
         ),
       );
     case 'escalaX':
-      if (S().cappo.config.escalaX.type === 'mA')
-        return ask(
-          ['PASSIVO', 'ATIVO'],
-          (j) => (set({ fn: 'escalaX', loop: j ? 'ATIVO' : 'PASSIVO' }), done()),
-          'LOOP',
-        );
+      // manual 6.5/7.6: o tipo e o loop vêm de Config › Escala X; vai direto à tela inicial
       return (set({ fn: 'escalaX' }), done());
     case 'probe':
       // manual 7.8: PROBE 1, PROBE 2, PROBE 3, PROBE AUX, Sair
@@ -108,9 +112,14 @@ export function selectIn(id: InFn) {
     case 'probeAux':
       // manual 7.9: vai direto para a tela principal
       return (set({ fn: 'probeAux' }), done());
-    case 'leak':
+    case 'leak': {
+      // manual 7.10: só pergunta o módulo se a Entrada ainda não estiver em CP1/CP2
+      const cur = S().cappo.input;
+      if (cur.fn === 'pressure' || cur.fn === 'leak') return (set({ fn: 'leak', cp: cur.cp }), done());
+      return ask(['CP1', 'CP2'], (j) => (set({ fn: 'leak', cp: j ? 'CP2' : 'CP1' }), done()), Q.leak);
+    }
     case 'pressure':
-      return ask(['CP1', 'CP2'], (j) => (set({ fn: id, cp: j ? 'CP2' : 'CP1' }), done()));
+      return ask(['CP1', 'CP2'], (j) => (set({ fn: id, cp: j ? 'CP2' : 'CP1' }), done()), Q.cp);
     case 'freq':
     case 'pulse':
       return (set({ fn: id }), done());
@@ -149,7 +158,7 @@ export function selectOut(id: OutMenuId) {
         ask(
           ['INTERNA', 'EXTERNA'],
           (j) => (set({ fn: 'tc', tcType: TC_TYPES[i], rj: j ? 'EXT' : 'INT' }), done()),
-          'JUNTA DE REFERÊNCIA',
+          Q.rj,
         ),
       );
     case 'rtd':
@@ -158,7 +167,7 @@ export function selectOut(id: OutMenuId) {
       return ask(
         ['PASSIVO', 'ATIVO'],
         (j) => (set({ fn: 'ma', loop: j ? 'ATIVO' : 'PASSIVO' }), done()),
-        'LOOP',
+        Q.loop,
       );
     case 'v':
       return list(
@@ -173,7 +182,7 @@ export function selectOut(id: OutMenuId) {
         (i) => (set({ fn: 'ohm', ohmRange: i ? 4000 : 500 }), done()),
       );
     case 'pressure':
-      return ask(['CP1', 'CP2'], (j) => (set({ fn: 'pressure', cp: j ? 'CP2' : 'CP1' }), done()));
+      return ask(['CP1', 'CP2'], (j) => (set({ fn: 'pressure', cp: j ? 'CP2' : 'CP1' }), done()), Q.cp);
     case 'probeAux':
       return (set({ fn: 'probeAux' }), done());
     default:
@@ -195,24 +204,25 @@ export function selectCfg(id: CfgId) {
   if (id === 'protection') {
     return askPassword(() => push({ id: 'cfg', page: 'protection' }));
   }
+  if (id === 'header') return startHeaderEdit();
+  if (id === 'colors' || id === 'escalaX') return openCfgPage(id, id);
   push({ id: 'cfg', page: id });
 }
 
+/** manual 6.11: "DIGITE A SENHA" no teclado numérico (0 a 999999). */
 export function askPassword(then: () => void) {
   push({
-    id: 'alpha',
-    title: tr('password', L()),
-    initial: '',
-    max: 8,
-    mask: true,
-    ok: (s) => {
-      if (s === S().cappo.config.protection.password) {
-        S().pop();
-        then();
-      } else {
-        S().pop();
-        S().flashMessage(tr('wrongPassword', L()));
-      }
+    id: 'keypad',
+    title: L() === 'PT' ? 'DIGITE A SENHA' : 'ENTER PASSWORD',
+    min: 0,
+    max: 999999,
+    res: 1,
+    unit: '',
+    initial: 0,
+    ok: (v) => {
+      S().pop();
+      if (String(Math.round(v)) === S().cappo.config.protection.password) then();
+      else S().flashMessage(tr('wrongPassword', L()));
     },
   });
 }

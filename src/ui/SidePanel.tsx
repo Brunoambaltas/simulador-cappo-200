@@ -359,7 +359,7 @@ function Help() {
         <li>
           Rodapé: <b>Entrada · Saída · Config</b>. Toque na caixa da Saída para digitar o valor.
         </li>
-        <li>Mantenha qualquer ícone pressionado por 1,5 s para abrir a ajuda dele; ⌂ volta.</li>
+        <li>Mantenha qualquer ícone pressionado por 3 s para abrir a ajuda dele; ⌂ volta.</li>
         <li>Entrar em um menu interrompe rampa, leak test e contagens, como no aparelho.</li>
         <li>
           Senha de demonstração da Proteção: <b>1234</b>.

@@ -167,7 +167,7 @@ test('todos os ícones dos menus navegam sem erro no console', async ({ page }) 
   await screen(page).locator('.s-foot').getByRole('button', { name: 'CONFIG' }).click();
   await screen(page).locator('[data-icon="cfg:colors"]').hover();
   await page.mouse.down();
-  await page.waitForTimeout(1700);
+  await page.waitForTimeout(3200);
   await page.mouse.up();
   await expect(screen(page)).toHaveAttribute('data-screen', 'help');
   await screen(page).getByRole('button', { name: 'Home' }).click();
@@ -184,23 +184,22 @@ test('proteção por senha bloqueia ícone @mobile', async ({ page }) => {
   await screen(page).locator('[data-icon="cfg:protection"]').click();
   for (const k of '1234') await screen(page).getByRole('button', { name: k, exact: true }).click();
   await screen(page).getByRole('button', { name: 'Confirmar (E)' }).click();
+  // manual 6.11: só os 9 ícones da página 1 da Config são bloqueáveis
+  await expect(screen(page).locator('.s-list button')).toHaveCount(10);
   await screen(page)
-    .getByRole('button', { name: /E · TERMOPAR/i })
+    .getByRole('button', { name: /^CORES/ })
     .click();
-  await expect(screen(page).getByRole('button', { name: /E · TERMOPAR/i })).toContainText('BLOQ');
+  await expect(screen(page).getByRole('button', { name: /^CORES/ })).toContainText('BLOQUEADO');
   // ícone bloqueado mostra "ÍCONE PROTEGIDO"
   await screen(page).locator('.s-title .back').click();
-  await screen(page).getByRole('button', { name: 'Sair', exact: true }).click();
-  await screen(page).locator('.s-foot').getByRole('button', { name: 'ENTRADA' }).click();
-  await screen(page).locator('[data-icon="in:tc"]').click();
+  await screen(page).getByRole('button', { name: 'Página anterior' }).click();
+  await screen(page).locator('[data-icon="cfg:colors"]').click();
   await expect(screen(page).getByRole('status')).toHaveText('ÍCONE PROTEGIDO');
-  await screen(page).getByRole('button', { name: 'Sair', exact: true }).click();
-  await screen(page).locator('.s-foot').getByRole('button', { name: 'CONFIG' }).click();
   await screen(page).getByRole('button', { name: 'Próxima página' }).click();
   await screen(page).locator('[data-icon="cfg:protection"]').click();
   for (const k of '1234') await screen(page).getByRole('button', { name: k, exact: true }).click();
   await screen(page).getByRole('button', { name: 'Confirmar (E)' }).click();
-  await expect(screen(page).getByRole('button', { name: /E · TERMOPAR/i })).toContainText('BLOQ');
+  await expect(screen(page).getByRole('button', { name: /^CORES/ })).toContainText('BLOQUEADO');
 });
 
 test('layout de celular 390×780: gaveta, cenário e tela do CAPPO @mobile', async ({ page }) => {

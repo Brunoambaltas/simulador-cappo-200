@@ -280,6 +280,7 @@ export const SCENARIOS: Scenario[] = [
             config: {
               ...s.config,
               ramp: {
+                ...s.config.ramp,
                 type: 'v',
                 start: 0,
                 end: 100,

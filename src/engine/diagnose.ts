@@ -4,7 +4,7 @@
  * campo, sempre dizendo qual borne usar.
  */
 import { C, CAPPO_ID, specOf, splitRef } from './catalog';
-import { effectiveOutput, V_RANGES } from './cappo';
+import { effectiveOutput, outLoop, pressModule, V_RANGES } from './cappo';
 import type { Evaluation } from './evaluate';
 import { formatValue } from './format';
 import { type ProbeKind, sameCoefs } from './probe';
@@ -109,6 +109,9 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
   const on = s.rt.power === 'on';
   const inp = s.input;
   const o = s.output;
+  // Escala X e autorampa usam o loop escolhido na Config (manual 6.4 e 6.5)
+  const inLp = inp.fn === 'escalaX' ? s.config.escalaX.loop : inp.loop;
+  const oLp = outLoop(s);
   const eo = effectiveOutput(s);
   const cap = (ref: TerminalRef): Side =>
     nets
@@ -762,7 +765,7 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
       }
       const passive = has(P, 'in1') && has(M, 'in2');
       const active = devOfNet(p, 'supply24') && has(M, 'in2');
-      if (on && passive && (inp.fn === 'ma' || inp.fn === 'escalaX') && inp.loop === 'ATIVO') {
+      if (on && passive && (inp.fn === 'ma' || inp.fn === 'escalaX') && inLp === 'ATIVO') {
         out.push(
           mk(
             `${d.id}-modeA`,
@@ -795,7 +798,7 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
           );
           continue;
         }
-        if (on && (inp.fn === 'ma' || inp.fn === 'escalaX') && inp.loop === 'PASSIVO') {
+        if (on && (inp.fn === 'ma' || inp.fn === 'escalaX') && inLp === 'PASSIVO') {
           out.push(
             mk(
               `${d.id}-modeP`,
@@ -1285,7 +1288,7 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
       );
       continue;
     }
-    if (passive && o.loop === 'ATIVO' && o.fn === 'ma') {
+    if (passive && oLp === 'ATIVO' && o.fn === 'ma') {
       out.push(
         mk(
           `${d.id}-modeA`,
@@ -1299,7 +1302,7 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
       );
       continue;
     }
-    if (active && o.loop === 'PASSIVO' && o.fn === 'ma') {
+    if (active && oLp === 'PASSIVO' && o.fn === 'ma') {
       out.push(
         mk(
           `${d.id}-modeP`,
@@ -1345,7 +1348,7 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
           pronta
             ? 'A carga está ligada, mas a corrente não circula: algum fio está no borne errado.'
             : 'A Saída em Corrente não tem carga ligada.',
-          o.loop === 'ATIVO'
+          oLp === 'ATIVO'
             ? 'Loop ATIVO: − da carga no borne 2, borne 3 no − da fonte e + da fonte no + da carga.'
             : 'Loop PASSIVO: + da carga no borne 1 e − da carga no borne 2 da SAÍDA.',
           [C('out1'), C('out2')],
@@ -1799,9 +1802,9 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
         mk(
           `${d.id}-over`,
           'erro',
-          `Sobrepressão no módulo de ${d.props.fs} bar`,
+          `Sobrepressão no módulo ${pressModule(d.props.fs, d.props.abs).label}`,
           `${c.bar.toFixed(2)} bar passa de 110% do fundo de escala: o CAPPO mostra OVER.`,
-          'Alivie a bomba. Use o módulo de 20 bar para pressões acima de 2 bar.',
+          'Alivie a bomba ou escolha no módulo uma faixa maior (o manual lista 13 faixas, até 1000 bar).',
           [],
           [`${d.id}:p`],
         ),
@@ -1899,9 +1902,9 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
     const rtdLoop = (inp.fn === 'rtd' || inp.fn === 'ohm') && (eo.kind === 'rtd' || eo.kind === 'ohm');
     if (rtdLoop) ['in1-out3', 'in2-out3', 'in3-out1', 'in4-out1'].forEach((x) => valid.add(x));
     const maLoop = inp.fn === 'ma' && eo.kind === 'ma';
-    if (maLoop && inp.loop === 'PASSIVO' && o.loop === 'ATIVO')
+    if (maLoop && inLp === 'PASSIVO' && oLp === 'ATIVO')
       ['in1-out2', 'in2-out3'].forEach((x) => valid.add(x));
-    if (maLoop && inp.loop === 'ATIVO' && o.loop === 'PASSIVO')
+    if (maLoop && inLp === 'ATIVO' && oLp === 'PASSIVO')
       ['in2-out1', 'in3-out2'].forEach((x) => valid.add(x));
     if (pair === 'in2-out3' && !maLoop && !rtdLoop) {
       out.push(
@@ -1917,7 +1920,7 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
       );
       continue;
     }
-    if (pair === 'in3-out2' && !(maLoop && inp.loop === 'ATIVO')) {
+    if (pair === 'in3-out2' && !(maLoop && inLp === 'ATIVO')) {
       out.push(
         mk(
           `${w.id}-inv`,
@@ -2063,11 +2066,11 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
         'erro',
         'Malha da ENTRADA sem corrente',
         'O CAPPO não vê corrente: a malha não fecha pelos bornes da ENTRADA.',
-        inp.loop === 'PASSIVO'
+        inLp === 'PASSIVO'
           ? 'Loop PASSIVO: + do transmissor no borne 1 e − no borne 2 da ENTRADA (o CAPPO alimenta).'
           : 'Loop ATIVO: +24 V da fonte no + do transmissor, − do transmissor no borne 2 e borne 3 no 0 V da fonte.',
-        inp.loop === 'PASSIVO' ? [C('in1'), C('in2')] : [C('in2'), C('in3')],
-        inp.loop === 'PASSIVO' ? [C('in1'), C('in2')] : [C('in2'), C('in3')],
+        inLp === 'PASSIVO' ? [C('in1'), C('in2')] : [C('in2'), C('in3')],
+        inLp === 'PASSIVO' ? [C('in1'), C('in2')] : [C('in2'), C('in3')],
       ),
     );
 
@@ -2088,7 +2091,7 @@ export function diagnose(bench: Bench, s: CappoState, ev: Evaluation): Diagnosti
         'maover',
         'aviso',
         'Corrente acima da faixa',
-        inp.loop === 'PASSIVO'
+        inLp === 'PASSIVO'
           ? 'Loop passivo mede até 21 mA (pode ser curto na malha).'
           : 'Loop ativo mede até 51 mA.',
         'Confira se não há curto entre os bornes 1 e 2.',

@@ -1,9 +1,21 @@
 import { useState } from 'react';
-import { c565css, CFG_MENU, DEFAULT_COLORS, IN_MENU, OUT_MENU, rampUnit, tr } from '../../engine/cappo';
+import {
+  c565css,
+  CFG_MENU,
+  DEFAULT_COLORS,
+  escalaXDispLimit,
+  escalaXSignal,
+  escalaXTypeLabel,
+  rampSpec,
+  rampTypeLabel,
+  rampUnit,
+  tr,
+} from '../../engine/cappo';
+import { TC_TYPES } from '../../engine/thermocouple';
 import { formatValue } from '../../engine/format';
 import { PROBE_KINDS, probePtTemp, probeTcTemp, type ProbeKind } from '../../engine/probe';
-import { tempOut } from '../../engine/units';
-import type { C565, CappoConfig, ChColors, ProbeCfg, RampType } from '../../engine/types';
+import { tempIn, tempOut } from '../../engine/units';
+import type { C565, CappoConfig, ChColors, EscalaXType, ProbeCfg, RampType } from '../../engine/types';
 import { PRESSURE_UNITS } from '../../engine/units';
 import { useApp, type Screen } from '../../store/store';
 import { Rows, SBtn, Title, useLang, type Row } from './Common';
@@ -25,8 +37,66 @@ function num(
 ) {
   push({ id: 'keypad', title, min, max, res, unit, initial, exp, ok: (v) => (ok(v), S().pop()) });
 }
-function ask(options: [string, string], pick: (i: 0 | 1) => void) {
-  push({ id: 'dialog', options, pick: (i) => (pick(i), S().pop()) });
+function ask(options: [string, string], pick: (i: 0 | 1) => void, question?: string) {
+  push({ id: 'dialog', options, question, pick: (i) => (pick(i), S().pop()) });
+}
+/** pergunta em que a escolha abre outra tela: fecha a pergunta antes de seguir */
+function askThen(options: [string, string], pick: (i: 0 | 1) => void, question: string) {
+  push({ id: 'dialog', options, question, pick: (i) => (S().pop(), pick(i)) });
+}
+const SAVE_Q = 'DESEJA SALVAR AS ALTERAÇÕES?';
+/** Sair de uma página editada ao vivo: pergunta se salva; NÃO desfaz (manual 6.1, 6.2 e 6.5). */
+function exitWithSave<K extends keyof CappoConfig>(key: K, snap: string | undefined) {
+  return () => {
+    if (snap === undefined || JSON.stringify(cfg()[key]) === snap) return S().pop();
+    push({
+      id: 'dialog',
+      question: SAVE_Q,
+      options: ['SIM', 'NÃO'],
+      pick: (j) => {
+        if (j) setC({ [key]: JSON.parse(snap) } as Partial<CappoConfig>);
+        S().pop();
+        S().pop();
+      },
+    });
+  };
+}
+/** Abre uma página da Config guardando o estado atual para o "Deseja salvar?". */
+export function openCfgPage(page: string, key?: keyof CappoConfig) {
+  push({ id: 'cfg', page, snap: key ? JSON.stringify(cfg()[key]) : undefined });
+}
+
+/** manual 6.2: CABEÇALHO pergunta pelo teclado horizontal, edita e pergunta se salva. */
+export function startHeaderEdit() {
+  const edit = () =>
+    push({
+      id: 'alpha',
+      title: 'CABEÇALHO',
+      initial: cfg().header.text,
+      max: 60,
+      sizes: true,
+      size: cfg().header.size,
+      ok: (t, size) =>
+        push({
+          id: 'dialog',
+          question: SAVE_Q,
+          options: ['SIM', 'NÃO'],
+          pick: (j) => {
+            if (!j) setC({ header: { text: t, size: size ?? cfg().header.size } });
+            S().pop();
+            S().pop();
+          },
+        }),
+    });
+  push({
+    id: 'dialog',
+    question: 'DESEJA UTILIZAR O TECLADO HORIZONTAL?',
+    options: ['SIM', 'NÃO'],
+    pick: (j) => {
+      S().pop();
+      if (!j) edit();
+    },
+  });
 }
 function text(title: string, initial: string, max: number, ok: (s: string) => void) {
   push({ id: 'alpha', title, initial, max, ok: (s) => (ok(s), S().pop()) });
@@ -34,7 +104,7 @@ function text(title: string, initial: string, max: number, ok: (s: string) => vo
 const setC = (p: Partial<CappoConfig>) => S().setConfig(p);
 
 /* ── Cores (RGB 565) ── */
-function Colors() {
+function Colors({ snap }: { snap?: string }) {
   const c = useApp((s) => s.cappo.config.colors);
   const [target, setTarget] = useState<'header' | 'ch1' | 'ch2'>('ch1');
   const [part, setPart] = useState<keyof ChColors>('number');
@@ -52,7 +122,7 @@ function Colors() {
   ];
   return (
     <>
-      <Title>CORES</Title>
+      <Title onBack={exitWithSave('colors', snap)}>CORES</Title>
       <div style={{ padding: 6, fontSize: 11 }}>
         <div style={{ display: 'flex', gap: 3 }}>
           {(['header', 'ch1', 'ch2'] as const).map((t) => (
@@ -282,47 +352,97 @@ function ProbeAux() {
 }
 
 /* ── Autorampa ── */
+/** manual 6.4: TIPO = TERMOPAR, TERMORRESISTÊNCIA, CORRENTE, TENSÃO, RESISTÊNCIA */
 export const RAMP_TYPES: [RampType, string][] = [
-  ['ma', 'CORRENTE'],
-  ['v', 'TENSÃO (mV)'],
   ['tc', 'TERMOPAR'],
   ['rtd', 'TERMORRES.'],
+  ['ma', 'CORRENTE'],
+  ['v', 'TENSÃO (mV)'],
   ['ohm', 'RESISTÊNCIA'],
 ];
 function Ramp() {
   const r = useApp((s) => s.cappo.config.ramp);
   const c = useApp((s) => s.cappo.config);
   const u = rampUnit(r.type, c);
-  const lim: Record<RampType, [number, number]> = {
-    ma: [0, 51],
-    v: [-210, 2100],
-    tc: [-270, 1820],
-    rtd: [-200, 850],
-    ohm: [0, 4000],
-  };
-  const [lo, hi] = lim[r.type];
+  const spec = rampSpec(r);
+  const temp = r.type === 'tc' || r.type === 'rtd';
+  // INÍCIO/FIM/STEP ficam em °C; o teclado e a tabela usam a unidade escolhida
+  const show = (x: number) => (temp ? tempOut(x, c.tempUnit) : x);
+  const store = (x: number) => (temp ? tempIn(x, c.tempUnit) : x);
+  const showStep = (x: number) => (temp && c.tempUnit === '°F' ? x * 1.8 : x);
+  const storeStep = (x: number) => (temp && c.tempUnit === '°F' ? x / 1.8 : x);
+  const fmt = (x: number) => formatValue(x, spec.res);
   const setR = (p: Partial<typeof r>) => setC({ ramp: { ...cfg().ramp, ...p } });
-  const v = (k: 'start' | 'end' | 'step', title: string) => () =>
-    num(title, k === 'step' ? 0.001 : lo, k === 'step' ? hi - lo : hi, 0.001, u, r[k], (x) =>
-      setR({ [k]: x }),
-    );
+  const lo = show(spec.min);
+  const hi = show(spec.max);
+  const v = (k: 'start' | 'end', title: string) => () =>
+    num(title, lo, hi, spec.res, u, show(r[k]), (x) => setR({ [k]: store(x) }));
   const t = (k: 'tUp' | 'tDown' | 'holdHigh' | 'holdLow', title: string) => () =>
     num(title, 1, 3600, 1, 's', r[k], (x) => setR({ [k]: x }));
+  const pickType = (i: number) => {
+    const type = RAMP_TYPES[i][0];
+    const fit = (p: Partial<typeof r>) => {
+      // INÍCIO/FIM dentro dos limites do novo tipo
+      const sp = rampSpec({ ...cfg().ramp, ...p, type });
+      const clamp = (x: number) => Math.min(sp.max, Math.max(sp.min, x));
+      setR({ ...p, type, start: clamp(cfg().ramp.start), end: clamp(cfg().ramp.end) });
+    };
+    if (type === 'tc')
+      // termopar: tipo do TC e junta de referência
+      return push({
+        id: 'list',
+        title: 'TERMOPAR',
+        items: TC_TYPES.map((x) => `TIPO ${x}`),
+        icons: TC_TYPES.map((x) => `tc:${x}`),
+        pick: (k) =>
+          push({
+            id: 'dialog',
+            question: 'SELECIONE A JUNTA DE REFERÊNCIA',
+            options: ['INTERNA', 'EXTERNA'],
+            pick: (j) => {
+              fit({ tcType: TC_TYPES[k], rj: j ? 'EXT' : 'INT' });
+              S().pop();
+              S().pop();
+              S().pop();
+            },
+          }),
+      });
+    if (type === 'ma')
+      return push({
+        id: 'dialog',
+        question: 'SELECIONE O TIPO DO LOOP DA CORRENTE',
+        options: ['PASSIVO', 'ATIVO'],
+        pick: (j) => {
+          fit({ loop: j ? 'ATIVO' : 'PASSIVO' });
+          S().pop();
+          S().pop();
+        },
+      });
+    fit({});
+    S().pop();
+  };
   const rows: Row[] = [
     {
       label: 'TIPO',
-      value: RAMP_TYPES.find((x) => x[0] === r.type)![1],
+      value: rampTypeLabel(r),
       onTap: () =>
         push({
           id: 'list',
           title: 'TIPO',
           items: RAMP_TYPES.map((x) => x[1]),
-          pick: (i) => (setR({ type: RAMP_TYPES[i][0] }), S().pop()),
+          pick: pickType,
         }),
     },
-    { label: 'INÍCIO', value: `${r.start} ${u}`, onTap: v('start', 'INÍCIO') },
-    { label: 'FIM', value: `${r.end} ${u}`, onTap: v('end', 'FIM') },
-    { label: 'STEP', value: `${r.step} ${u}`, onTap: v('step', 'STEP') },
+    { label: 'INÍCIO', value: `${fmt(show(r.start))} ${u}`, onTap: v('start', 'INÍCIO') },
+    { label: 'FIM', value: `${fmt(show(r.end))} ${u}`, onTap: v('end', 'FIM') },
+    {
+      label: 'STEP',
+      value: `${fmt(showStep(r.step))} ${u}`,
+      onTap: () =>
+        num('STEP', spec.res, showStep(spec.max - spec.min), spec.res, u, showStep(r.step), (x) =>
+          setR({ step: storeStep(x) }),
+        ),
+    },
     { label: 'T STEP SUBIDA', value: `${r.tUp} s`, onTap: t('tUp', 'T STEP SUBIDA') },
     { label: 'T STEP DESCIDA', value: `${r.tDown} s`, onTap: t('tDown', 'T STEP DESCIDA') },
     { label: 'PATAMAR SUP.', value: `${r.holdHigh} s`, onTap: t('holdHigh', 'PATAMAR SUPERIOR') },
@@ -340,71 +460,165 @@ function Ramp() {
       <Title>AUTORAMPA</Title>
       <Rows rows={rows} />
       <div style={{ fontSize: 10.5, padding: '0 10px', color: '#bbb' }}>
-        {r.start}→{r.end} {u} em {steps} steps · ciclo ≈ {cycleTime} s · total ≈ {cycleTime * r.cycles} s
+        {fmt(show(r.start))}→{fmt(show(r.end))} {u} em {steps} steps · ciclo ≈ {cycleTime} s · total ≈{' '}
+        {cycleTime * r.cycles} s
       </div>
     </>
   );
 }
 
-function EscalaX() {
+/** manual 6.5: TIPO 200 mV, 2000 mV, 20 V ou CORRENTE */
+export const ESCALAX_TYPES: [EscalaXType, string][] = [
+  ['mV210', '200 mV'],
+  ['mV2100', '2000 mV'],
+  ['V20', '20 V'],
+  ['mA', 'CORRENTE'],
+];
+function EscalaX({ snap }: { snap?: string }) {
   const e = useApp((s) => s.cappo.config.escalaX);
   const setE = (p: Partial<typeof e>) => setC({ escalaX: { ...cfg().escalaX, ...p } });
-  const u = e.type;
-  const max = e.type === 'mA' ? 51 : 20;
+  const sig = escalaXSignal(e);
+  const u = sig.unit;
+  const dRes = 10 ** -e.dec;
+  const dLim = escalaXDispLimit(e.dec);
+  const fit = (p: Partial<typeof e>) => {
+    const sg = escalaXSignal({ ...cfg().escalaX, ...p });
+    const cl = (x: number) => Math.min(sg.max, Math.max(sg.min, x));
+    setE({ ...p, rangeLo: cl(cfg().escalaX.rangeLo), rangeHi: cl(cfg().escalaX.rangeHi) });
+  };
+  const pickType = (i: number) => {
+    const type = ESCALAX_TYPES[i][0];
+    if (type === 'mA')
+      return push({
+        id: 'dialog',
+        question: 'SELECIONE O TIPO DO LOOP DA CORRENTE',
+        options: ['PASSIVO', 'ATIVO'],
+        pick: (j) => {
+          fit({ type, loop: j ? 'ATIVO' : 'PASSIVO' });
+          S().pop();
+          S().pop();
+        },
+      });
+    fit({ type });
+    S().pop();
+  };
+  const range = () =>
+    askThen(
+      ['LOW', 'HIGH'],
+      (j) =>
+        num(`RANGE ${j ? 'HIGH' : 'LOW'}`, sig.min, sig.max, sig.res, u, j ? e.rangeHi : e.rangeLo, (v) =>
+          setE(j ? { rangeHi: v } : { rangeLo: v }),
+        ),
+      'AJUSTAR O RANGE',
+    );
+  const dispKeypad = (dec: number) =>
+    askThen(
+      ['LOW', 'HIGH'],
+      (j) => {
+        const lim = escalaXDispLimit(dec);
+        num(
+          `DISPLAY ${j ? 'HIGH' : 'LOW'}`,
+          -lim,
+          lim,
+          10 ** -dec,
+          e.unit,
+          j ? cfg().escalaX.dispHi : cfg().escalaX.dispLo,
+          (v) => setE(j ? { dispHi: v } : { dispLo: v }),
+        );
+      },
+      'AJUSTAR O DISPLAY',
+    );
+  const display = () =>
+    askThen(
+      ['SIM', 'NÃO'],
+      (j) => {
+        if (j) return dispKeypad(cfg().escalaX.dec);
+        push({
+          id: 'list',
+          title: 'AJUSTE PONTO DECIMAL',
+          items: ['000000', '00000.0', '0000.00', '000.000', '00.0000', '0.00000'],
+          pick: (d) => {
+            const lim = escalaXDispLimit(d);
+            const cl = (x: number) => Math.min(lim, Math.max(-lim, +x.toFixed(d)));
+            setE({ dec: d, dispLo: cl(cfg().escalaX.dispLo), dispHi: cl(cfg().escalaX.dispHi) });
+            S().pop();
+            dispKeypad(d);
+          },
+        });
+      },
+      'DESEJA AJUSTAR O PONTO DECIMAL?',
+    );
   const rows: Row[] = [
     {
       label: 'TIPO',
-      value: e.type,
-      onTap: () =>
-        ask(['mA', 'V'], (i) =>
-          setE(i ? { type: 'V', rangeLo: 0, rangeHi: 10 } : { type: 'mA', rangeLo: 4, rangeHi: 20 }),
-        ),
+      value: escalaXTypeLabel(e),
+      onTap: () => push({ id: 'list', title: 'TIPO', items: ESCALAX_TYPES.map((x) => x[1]), pick: pickType }),
     },
-    {
-      label: 'RANGE LOW',
-      value: `${e.rangeLo} ${u}`,
-      onTap: () => num('RANGE LOW', -2, max, 0.001, u, e.rangeLo, (v) => setE({ rangeLo: v })),
-    },
-    {
-      label: 'RANGE HIGH',
-      value: `${e.rangeHi} ${u}`,
-      onTap: () => num('RANGE HIGH', -2, max, 0.001, u, e.rangeHi, (v) => setE({ rangeHi: v })),
-    },
-    {
-      label: 'DISPLAY LOW',
-      value: String(e.dispLo),
-      onTap: () => num('DISPLAY LOW', -99999, 99999, 0.01, e.unit, e.dispLo, (v) => setE({ dispLo: v })),
-    },
-    {
-      label: 'DISPLAY HIGH',
-      value: String(e.dispHi),
-      onTap: () => num('DISPLAY HIGH', -99999, 99999, 0.01, e.unit, e.dispHi, (v) => setE({ dispHi: v })),
-    },
-    { label: 'UNIDADE', value: e.unit, onTap: () => text('UNIDADE', e.unit, 8, (t) => setE({ unit: t })) },
+    { label: 'RANGE LOW', value: `${formatValue(e.rangeLo, sig.res)} ${u}`, onTap: range },
+    { label: 'RANGE HIGH', value: `${formatValue(e.rangeHi, sig.res)} ${u}`, onTap: range },
+    { label: 'DISPLAY LOW', value: formatValue(e.dispLo, dRes), onTap: display },
+    { label: 'DISPLAY HIGH', value: formatValue(e.dispHi, dRes), onTap: display },
+    { label: 'UNIDADE', value: e.unit, onTap: () => text('UNIDADE', e.unit, 4, (t) => setE({ unit: t })) },
     {
       label: 'FUNÇÃO',
-      value: e.fn,
-      onTap: () => ask(['LINEAR', 'QUADR.'], (i) => setE({ fn: i ? 'QUADR.' : 'LINEAR' })),
+      value: e.fn === 'LINEAR' ? 'Linear' : 'Quadrática',
+      onTap: () =>
+        ask(
+          ['LINEAR', 'QUADR.'],
+          (i) => setE({ fn: i ? 'QUADR.' : 'LINEAR' }),
+          'ESCALA DO USUÁRIO: ESCOLHA A FUNÇÃO',
+        ),
     },
   ];
   return (
     <>
-      <Title>ESCALA X</Title>
+      <Title onBack={exitWithSave('escalaX', snap)}>ESCALA X</Title>
       <Rows rows={rows} />
+      <div style={{ fontSize: 10.5, padding: '0 10px', color: '#bbb' }}>
+        Display: ±{formatValue(dLim, dRes)} · resol. {formatValue(dRes, dRes)}
+      </div>
     </>
   );
 }
 
+/** manual 6.11: os 9 ícones da página 1 do Menu Configuração que podem ser bloqueados */
+export const LOCKABLE = CFG_MENU[0].filter((m) => m.id !== 'lang').map((m) => `cfg:${m.id}`);
+function changePassword() {
+  const L = cfg().lang;
+  const pad = (title: string, ok: (v: string) => void) =>
+    push({
+      id: 'keypad',
+      title,
+      min: 0,
+      max: 999999,
+      res: 1,
+      unit: '',
+      initial: 0,
+      ok: (v) => (S().pop(), ok(String(Math.round(v)))),
+    });
+  pad(L === 'PT' ? 'ENTRE NOVA SENHA' : 'ENTER NEW PASSWORD', (a) =>
+    pad(L === 'PT' ? 'REPITA A NOVA SENHA' : 'REPEAT NEW PASSWORD', (b) => {
+      if (a !== b) return S().flashMessage(L === 'PT' ? 'SENHAS DIFERENTES' : 'PASSWORDS DIFFER');
+      push({
+        id: 'dialog',
+        question: L === 'PT' ? 'DESEJA SALVAR A NOVA SENHA?' : 'SAVE THE NEW PASSWORD?',
+        options: ['SIM', 'NÃO'],
+        pick: (j) => {
+          S().pop();
+          if (j) return;
+          setC({ protection: { ...cfg().protection, password: a } });
+          S().flashMessage(tr('saved', L));
+        },
+      });
+    }),
+  );
+}
 function Protection() {
   const p = useApp((s) => s.cappo.config.protection);
   const lang = useLang();
-  const all = [
-    ...IN_MENU.flat().map((m) => ({ key: `in:${m.id}`, label: `E · ${m.pt}` })),
-    ...OUT_MENU.flat().map((m) => ({ key: `out:${m.id}`, label: `S · ${m.pt}` })),
-    ...CFG_MENU.flat()
-      .filter((m) => m.id !== 'protection')
-      .map((m) => ({ key: `cfg:${m.id}`, label: `C · ${m.pt}` })),
-  ];
+  const all = CFG_MENU[0]
+    .filter((m) => LOCKABLE.includes(`cfg:${m.id}`))
+    .map((m) => ({ key: `cfg:${m.id}`, label: m.id === 'unit' ? 'UNIDADE PRESSÃO' : m.pt }));
   const toggle = (k: string) =>
     setC({
       protection: { ...p, locked: p.locked.includes(k) ? p.locked.filter((x) => x !== k) : [...p.locked, k] },
@@ -413,37 +627,30 @@ function Protection() {
     <>
       <Title>PROTEÇÃO</Title>
       <div className="s-list">
-        <button
-          onClick={() => {
-            S().touch();
-            text(tr('changePassword', lang), '', 8, (t) => {
-              if (t.length >= 1) setC({ protection: { ...cfg().protection, password: t } });
-              S().flashMessage(tr('saved', lang));
-            });
-          }}
-        >
-          {tr('changePassword', lang)} <span className="v">🔑</span>
-        </button>
         {all.map((a) => (
           <button
             key={a.key}
             onClick={() => (S().touch(), toggle(a.key))}
             aria-pressed={p.locked.includes(a.key)}
+            style={{ color: p.locked.includes(a.key) ? '#ff5a5a' : '#3cc84a' }}
           >
-            {a.label} <span className="v">{p.locked.includes(a.key) ? '🔒 BLOQ.' : 'LIVRE'}</span>
+            {a.label} <span className="v">{p.locked.includes(a.key) ? '🔒 BLOQUEADO' : '🔓 LIBERADO'}</span>
           </button>
         ))}
+        <button onClick={() => (S().touch(), changePassword())}>
+          {tr('changePassword', lang)} <span className="v">🔑</span>
+        </button>
       </div>
     </>
   );
 }
 
-export function ConfigPage({ page }: { page: string }) {
+export function ConfigPage({ page, snap }: { page: string; snap?: string }) {
   const c = useApp((s) => s.cappo.config);
   const amb = useApp((s) => s.bench.ambient);
   switch (page) {
     case 'colors':
-      return <Colors />;
+      return <Colors snap={snap} />;
     case 'probe1':
     case 'probe2':
     case 'probe3':
@@ -453,42 +660,21 @@ export function ConfigPage({ page }: { page: string }) {
     case 'ramp':
       return <Ramp />;
     case 'escalaX':
-      return <EscalaX />;
+      return <EscalaX snap={snap} />;
     case 'protection':
       return <Protection />;
   }
   let title = '';
   let rows: Row[] = [];
   switch (page) {
-    case 'header':
-      title = 'CABEÇALHO';
-      rows = [
-        {
-          label: 'TEXTO',
-          value: c.header.text,
-          onTap: () =>
-            text('CABEÇALHO', c.header.text, 24, (t) => setC({ header: { ...cfg().header, text: t } })),
-        },
-        {
-          label: 'TAMANHO',
-          value: `X${c.header.size}`,
-          onTap: () =>
-            push({
-              id: 'list',
-              title: 'TAMANHO',
-              items: ['X1', 'X2', 'X3', 'X4'],
-              pick: (i) => (setC({ header: { ...cfg().header, size: (i + 1) as 1 } }), S().pop()),
-            }),
-        },
-      ];
-      break;
     case 'unit':
       title = 'UNIDADE';
       rows = [
         {
           label: 'TEMPERATURA',
           value: c.tempUnit,
-          onTap: () => ask(['°C', '°F'], (i) => setC({ tempUnit: i ? '°F' : '°C' })),
+          onTap: () =>
+            ask(['°C', '°F'], (i) => setC({ tempUnit: i ? '°F' : '°C' }), 'SELECIONE A UNIDADE DESEJADA'),
         },
         {
           label: 'PRESSÃO',
@@ -508,22 +694,22 @@ export function ConfigPage({ page }: { page: string }) {
       rows = [
         {
           label: 'CH1 EXT',
-          value: `${formatValue(c.rjExt.ch1, 0.1)} °C`,
+          value: `${formatValue(c.rjExt.ch1, 0.01)} °C`,
           onTap: () =>
-            num('CH1 EXT', -50, 50, 0.1, '°C', c.rjExt.ch1, (v) =>
+            num('CH1 EXT', -50, 50, 0.01, '°C', c.rjExt.ch1, (v) =>
               setC({ rjExt: { ...cfg().rjExt, ch1: v } }),
             ),
         },
         {
           label: 'CH2 EXT',
-          value: `${formatValue(c.rjExt.ch2, 0.1)} °C`,
+          value: `${formatValue(c.rjExt.ch2, 0.01)} °C`,
           onTap: () =>
-            num('CH2 EXT', -50, 50, 0.1, '°C', c.rjExt.ch2, (v) =>
+            num('CH2 EXT', -50, 50, 0.01, '°C', c.rjExt.ch2, (v) =>
               setC({ rjExt: { ...cfg().rjExt, ch2: v } }),
             ),
         },
-        { label: 'CH1 INT', value: `${formatValue(amb, 0.1)} °C` },
-        { label: 'CH2 INT', value: `${formatValue(amb, 0.1)} °C` },
+        { label: 'CH1 INT', value: `${formatValue(amb, 0.01)} °C` },
+        { label: 'CH2 INT', value: `${formatValue(amb, 0.01)} °C` },
       ];
       break;
     case 'leakTime':
@@ -564,7 +750,12 @@ export function ConfigPage({ page }: { page: string }) {
         {
           label: 'IDIOMA',
           value: c.lang === 'PT' ? 'PORTUG.' : 'ENGLISH',
-          onTap: () => ask(['PORTUG.', 'ENGLISH'], (i) => setC({ lang: i ? 'EN' : 'PT' })),
+          onTap: () =>
+            ask(
+              ['PORTUG.', 'ENGLISH'],
+              (i) => setC({ lang: i ? 'EN' : 'PT' }),
+              'SELECIONE O IDIOMA DESEJADO',
+            ),
         },
       ];
       break;
@@ -574,7 +765,7 @@ export function ConfigPage({ page }: { page: string }) {
         {
           label: 'AMPLITUDE',
           value: `${c.freqOutAmp} V`,
-          onTap: () => num('AMPLITUDE', 3, 20, 0.1, 'V', c.freqOutAmp, (v) => setC({ freqOutAmp: v })),
+          onTap: () => num('AMPLITUDE', 3, 20, 1, 'V', c.freqOutAmp, (v) => setC({ freqOutAmp: v })),
         },
       ];
       break;
@@ -585,8 +776,10 @@ export function ConfigPage({ page }: { page: string }) {
           label: 'MODO',
           value: c.pulseIn.mode,
           onTap: () =>
-            ask(['CONTIN.', 'ONESHOT'], (i) =>
-              setC({ pulseIn: { ...cfg().pulseIn, mode: i ? 'ONESHOT' : 'CONTIN.' } }),
+            ask(
+              ['CONTIN.', 'ONESHOT'],
+              (i) => setC({ pulseIn: { ...cfg().pulseIn, mode: i ? 'ONESHOT' : 'CONTIN.' } }),
+              'SELECIONE O MODO DE OPERAÇÃO DOS PULSOS',
             ),
         },
         {
@@ -606,8 +799,10 @@ export function ConfigPage({ page }: { page: string }) {
           label: 'MODO',
           value: c.pulseOut.mode,
           onTap: () =>
-            ask(['CONTIN.', 'ONESHOT'], (i) =>
-              setC({ pulseOut: { ...cfg().pulseOut, mode: i ? 'ONESHOT' : 'CONTIN.' } }),
+            ask(
+              ['CONTIN.', 'ONESHOT'],
+              (i) => setC({ pulseOut: { ...cfg().pulseOut, mode: i ? 'ONESHOT' : 'CONTIN.' } }),
+              'SELECIONE O MODO DE OPERAÇÃO DOS PULSOS',
             ),
         },
         {
@@ -622,7 +817,7 @@ export function ConfigPage({ page }: { page: string }) {
           label: 'AMPLITUDE',
           value: `${c.pulseOut.amp} V`,
           onTap: () =>
-            num('AMPLITUDE', 3, 20, 0.1, 'V', c.pulseOut.amp, (v) =>
+            num('AMPLITUDE', 3, 20, 1, 'V', c.pulseOut.amp, (v) =>
               setC({ pulseOut: { ...cfg().pulseOut, amp: v } }),
             ),
         },

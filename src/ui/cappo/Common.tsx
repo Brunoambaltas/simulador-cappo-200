@@ -6,14 +6,23 @@ import { useLongPress } from './useLongPress';
 
 export const useLang = () => useApp((s) => s.cappo.config.lang);
 
-export function Title({ children, back = true }: { children: ReactNode; back?: boolean }) {
+export function Title({
+  children,
+  back = true,
+  onBack,
+}: {
+  children: ReactNode;
+  back?: boolean;
+  /** saída com "DESEJA SALVAR AS ALTERAÇÕES?" (manual 6.1, 6.5) */
+  onBack?: () => void;
+}) {
   const pop = useApp((s) => s.pop);
   const touch = useApp((s) => s.touch);
   const lang = useLang();
   return (
     <div className="s-title">
       {back && (
-        <button className="back" aria-label={tr('back', lang)} onClick={() => (touch(), pop())}>
+        <button className="back" aria-label={tr('back', lang)} onClick={() => (touch(), (onBack ?? pop)())}>
           ◀
         </button>
       )}

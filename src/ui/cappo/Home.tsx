@@ -3,10 +3,15 @@ import {
   baseToOut,
   c565css,
   effectiveOutput,
+  escalaXSignal,
+  escalaXTypeLabel,
+  freqRes,
   OHM_RANGES,
   outIsSecondInput,
   outputSpec,
   RAMP_PHASE_LABEL,
+  rampSpec,
+  rampTypeLabel,
   rampUnit,
   tr,
   V_RANGES,
@@ -20,6 +25,7 @@ import type { CappoState, ChColors } from '../../engine/types';
 import { barTo, tempOut } from '../../engine/units';
 import { useApp } from '../../store/store';
 import { SBtn, useLang } from './Common';
+import { startHeaderEdit } from './ConfigPages';
 import { editOutputValue } from './flows';
 import { FootIcon } from './Icons';
 
@@ -93,10 +99,8 @@ function inLabels(s: CappoState, aux: string): [string, string] {
       return [name, V_RANGES[i.vRange].label];
     case 'ohm':
       return [name, `0 a ${OHM_RANGES[i.ohmRange].max} Ω  ${i.wires} FIOS`];
-    case 'escalaX': {
-      const e = s.config.escalaX;
-      return [name, `${e.rangeLo}-${e.rangeHi} ${e.type} → ${e.dispLo}-${e.dispHi} ${e.unit} ${e.fn}`];
-    }
+    case 'escalaX':
+      return [name, escalaXInfo(s)];
     case 'probe': {
       const pr = s.config.probes[i.probe - 1];
       return [
@@ -116,6 +120,13 @@ function inLabels(s: CappoState, aux: string): [string, string] {
   }
 }
 
+function escalaXInfo(s: CappoState): string {
+  const e = s.config.escalaX;
+  const sg = escalaXSignal(e);
+  const f = (x: number, r: number) => formatValue(x, r);
+  return `${escalaXTypeLabel(e)} ${f(e.rangeLo, sg.res)}–${f(e.rangeHi, sg.res)} ${sg.unit} → ${f(e.dispLo, 10 ** -e.dec)}–${f(e.dispHi, 10 ** -e.dec)} ${e.unit}`;
+}
+
 function outLabels(s: CappoState, aux: string): [string, string] {
   const o = s.output;
   const L = s.config.lang === 'PT' ? 0 : 1;
@@ -132,7 +143,9 @@ function outLabels(s: CappoState, aux: string): [string, string] {
     case 'ohm':
       return [name, `0 a ${o.ohmRange} Ω (3 → 1)`];
     case 'freq':
-      return [name, `${s.config.freqOutAmp} V`];
+      return [name, `AMPL. ${s.config.freqOutAmp}V`];
+    case 'escalaX':
+      return [name, escalaXInfo(s)];
     case 'pulse':
       return [name, `${s.config.pulseOut.mode} ${s.config.pulseOut.time} s ${s.config.pulseOut.amp} V`];
     case 'pressure':
@@ -140,7 +153,7 @@ function outLabels(s: CappoState, aux: string): [string, string] {
     case 'probeAux':
       return [name, aux];
     case 'autoramp':
-      return [name, RAMP_PHASE_LABEL[s.rt.ramp.phase][L]];
+      return [`${name} · ${rampTypeLabel(s.config.ramp)}`, RAMP_PHASE_LABEL[s.rt.ramp.phase][L]];
     default:
       return [name, ''];
   }
@@ -202,7 +215,7 @@ export function Home() {
   const second = outIsSecondInput(s.output.fn);
   const spec = outputSpec(s.output, cfg);
   const charging = isCharging(bench, ev);
-  const pct = Math.max(0, Math.min(1, (s.rt.battery - 3.0) / 1.2));
+  const pct = Math.max(0, Math.min(1, (s.rt.battery - 3.1) / 1.1));
   const numCol1 = c565css(cfg.colors.ch1.number);
   const numCol2 = c565css(cfg.colors.ch2.number);
   const compact = second || s.output.fn === 'switch' || s.input.fn === 'leak' || s.output.fn === 'autoramp';
@@ -215,7 +228,8 @@ export function Home() {
       status: 'ok',
       value: baseToOut(s.output, cfg, s.output.value),
       unit: spec.unit,
-      res: spec.res,
+      // frequência: resolução pela faixa (manual 3)
+      res: s.output.fn === 'freq' ? freqRes(s.output.value) : spec.res,
       base: s.output.value,
     };
   if (s.output.fn === 'autoramp') {
@@ -225,12 +239,12 @@ export function Home() {
       status: 'ok',
       value: v,
       unit: u,
-      res: cfg.ramp.type === 'ma' ? 0.001 : 0.01,
+      res: rampSpec(cfg.ramp).res,
       base: eo.value,
     };
   }
 
-  const hSize = [18, 24, 30, 36][cfg.header.size - 1];
+  const hSize = [11, 18, 26, 34][cfg.header.size - 1];
   const busyRamp = ['SUBIDA', 'PATAMAR_SUP', 'DESCIDA', 'PATAMAR_INF'].includes(s.rt.ramp.phase);
   const zeroBtn = (slot: 'CP1' | 'CP2', r: ChReading | null) => (
     <SBtn
@@ -263,22 +277,21 @@ export function Home() {
           role="button"
           tabIndex={0}
           aria-label="Editar cabeçalho"
-          style={{ fontSize: hSize }}
-          onClick={() =>
-            push({
-              id: 'alpha',
-              title: 'CABEÇALHO',
-              initial: cfg.header.text,
-              max: 24,
-              sizes: true,
-              ok: (t, size) => {
-                setConfig({ header: { text: t, size: size ?? cfg.header.size } });
-                useApp.getState().pop();
-              },
-            })
-          }
+          style={{ fontSize: hSize, lineHeight: 1.05, whiteSpace: 'pre' }}
+          onClick={startHeaderEdit}
         >
-          {cfg.header.text}
+          {/* X1 e X2 usam duas linhas (30 e 15 caracteres), X3 e X4 uma linha (manual 6.2) */}
+          {cfg.header.size <= 2
+            ? [0, 1]
+                .map((k) =>
+                  cfg.header.text.slice(
+                    k * (cfg.header.size === 1 ? 30 : 15),
+                    (k + 1) * (cfg.header.size === 1 ? 30 : 15),
+                  ),
+                )
+                .filter(Boolean)
+                .join('\n')
+            : cfg.header.text}
         </span>
         <div
           className="bat"

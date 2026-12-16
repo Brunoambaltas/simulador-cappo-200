@@ -1,4 +1,15 @@
-import { effectiveOutput, escalaXForward, OHM_RANGES, PRESS_MODULES, V_RANGES } from './cappo';
+import {
+  effectiveOutput,
+  escalaXForward,
+  escalaXSignal,
+  freqRes,
+  OHM_RANGES,
+  outLoop,
+  outTc,
+  P_ATM,
+  pressModule,
+  V_RANGES,
+} from './cappo';
 import { C, CAPPO_ID } from './catalog';
 import {
   type Element,
@@ -80,8 +91,8 @@ const EXC_CAPPO = (range: 500 | 4000) => (range === 500 ? 1 : 0.2);
 const EXC_TX = 0.5;
 const EXC_IND = 1;
 
-export function pressureResolution(fs: 20 | 2, unit: keyof typeof BAR_TO): number {
-  const r = PRESS_MODULES[fs].res * BAR_TO[unit];
+export function pressureResolution(fs: number, unit: keyof typeof BAR_TO, abs = false): number {
+  const r = pressModule(fs, abs).res * BAR_TO[unit];
   return 10 ** Math.round(Math.log10(r));
 }
 
@@ -216,8 +227,8 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
   if (on) {
     switch (eo.kind) {
       case 'tc': {
-        const tj = o.rj === 'INT' ? amb : s.config.rjExt.ch2;
-        const type = o.fn === 'autoramp' ? o.tcType : o.tcType;
+        const { tcType: type, rj } = outTc(s);
+        const tj = rj === 'INT' ? amb : s.config.rjExt.ch2;
         const mv = tcEmf(type, eo.value) - tcEmf(type, tj);
         els.push({
           id: 'out/v',
@@ -250,7 +261,7 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
       }
       case 'ma':
         outEl =
-          o.loop === 'PASSIVO'
+          outLoop(s) === 'PASSIVO'
             ? {
                 id: 'out/i',
                 owner: CAPPO_ID,
@@ -299,10 +310,12 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
   /* ── Entrada do CAPPO (amperímetro) ── */
   const inp = s.input;
   const inIsMa = inp.fn === 'ma' || (inp.fn === 'escalaX' && s.config.escalaX.type === 'mA');
+  // Escala X usa o loop escolhido em Config › Escala X (manual 6.5)
+  const inLoopType = inp.fn === 'escalaX' ? s.config.escalaX.loop : inp.loop;
   let meter: Element | undefined;
   if (on && inIsMa) {
     meter =
-      inp.loop === 'PASSIVO'
+      inLoopType === 'PASSIVO'
         ? { id: 'in/m', owner: CAPPO_ID, kind: 'meter', a: C('in2'), b: C('in1'), emf: 24, R: 20, limit: 24 }
         : { id: 'in/m', owner: CAPPO_ID, kind: 'meter', a: C('in2'), b: C('in3'), emf: 0, R: 20 };
     els.push(meter);
@@ -495,22 +508,25 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
     const bar = pressureAt(`${d.id}:p`);
     const plugged = nets.plug.get(`${d.id}:plug`);
     const slot = plugged === C('cp1') ? 'CP1' : plugged === C('cp2') ? 'CP2' : null;
-    cp[d.id] = { bar, over: bar > 1.1 * d.props.fs, slot };
+    const ab = bar + (d.props.abs ? P_ATM : 0);
+    cp[d.id] = { bar, over: ab > 1.1 * d.props.fs, slot };
   }
 
   const unitP = s.config.pressUnit;
   const tu = s.config.tempUnit;
   const pressureReading = (slot: CpSlot, applyZero: boolean): ChReading => {
     const m = moduleAt(slot);
-    const res = m ? pressureResolution(m.props.fs, unitP) : 0.001;
+    const res = m ? pressureResolution(m.props.fs, unitP, m.props.abs) : 0.001;
     if (!m) return { status: 'nomodule', value: 0, unit: unitP, res, base: 0 };
-    const bar = pressureAt(`${m.id}:p`);
+    const mod = pressModule(m.props.fs, m.props.abs);
+    // módulo absoluto (ABS) soma a pressão atmosférica
+    const bar = pressureAt(`${m.id}:p`) + (mod.abs ? P_ATM : 0);
     const z = applyZero ? s.rt.zero[slot] : 0;
     const v = bar - z;
-    const fs = m.props.fs;
+    const fs = mod.fs;
     if (bar > 1.1 * fs)
       return { status: 'over', value: barTo(v, unitP), unit: unitP, res, base: v, note: 'OVER' };
-    if (bar < PRESS_MODULES[fs].min * 1.05)
+    if (bar < mod.min - 0.05 * (fs - mod.min))
       return { status: 'under', value: barTo(v, unitP), unit: unitP, res, base: v };
     return {
       status: 'ok',
@@ -598,30 +614,22 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
       }
       case 'ma':
       case 'escalaX': {
-        if (inp.fn === 'escalaX' && s.config.escalaX.type === 'V') {
+        const ex = s.config.escalaX;
+        const exRes = 10 ** -ex.dec;
+        if (inp.fn === 'escalaX' && ex.type !== 'mA') {
           const v = voltageBetween(els, N, p2, p3);
-          if (v === null)
-            return { status: 'open', value: 0, unit: s.config.escalaX.unit, res: 0.01, base: NaN };
-          return {
-            status: 'ok',
-            value: escalaXForward(v, s.config.escalaX),
-            unit: s.config.escalaX.unit,
-            res: 0.01,
-            base: v,
-          };
+          if (v === null) return { status: 'open', value: 0, unit: ex.unit, res: exRes, base: NaN };
+          const sig = escalaXSignal(ex);
+          const x = sig.unit === 'mV' ? v * 1000 : v;
+          const st: ChStatus = x > sig.max ? 'over' : x < sig.min ? 'under' : 'ok';
+          return { status: st, value: escalaXForward(x, ex), unit: ex.unit, res: exRes, base: x };
         }
         inLoop = loopCurrent(els, N, meter!);
-        const max = inp.loop === 'PASSIVO' ? 21 : 51;
+        const max = inLoopType === 'PASSIVO' ? 21 : 51;
         const mA = Number.isFinite(inLoop.mA) ? inLoop.mA : 99;
         const status: ChStatus = mA > max ? 'over' : 'ok';
         if (inp.fn === 'escalaX')
-          return {
-            status,
-            value: escalaXForward(mA, s.config.escalaX),
-            unit: s.config.escalaX.unit,
-            res: 0.01,
-            base: mA,
-          };
+          return { status, value: escalaXForward(mA, ex), unit: ex.unit, res: exRes, base: mA };
         return { status, value: mA, unit: 'mA', res: 0.0001, base: mA };
       }
       case 'v': {
@@ -647,7 +655,7 @@ export function evaluate(bench: Bench, s: CappoState): Evaluation {
         if (inp.fn === 'pulse')
           return { status: 'ok', value: s.rt.pulseCount, unit: 'pulsos', res: 1, base: inputHz };
         if (!f) return { status: 'open', value: 0, unit: 'Hz', res: 0.01, base: NaN };
-        const res = inputHz < 1000 ? 0.01 : inputHz < 10000 ? 0.1 : 1;
+        const res = freqRes(inputHz);
         if (inputHz > 50000) return { status: 'over', value: inputHz, unit: 'Hz', res, base: inputHz };
         return { status: 'ok', value: inputHz, unit: 'Hz', res, base: inputHz };
       }

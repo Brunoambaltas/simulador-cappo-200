@@ -74,7 +74,8 @@ export interface DevicePropsMap {
   supply24: { on: boolean };
   turbine: { flow: number; kFactor: number };
   pump: { pressure: number; target: number; leak: boolean };
-  cpModule: { fs: 20 | 2 };
+  /** fundo de escala em bar (manual: 13 faixas); abs = módulo absoluto (0 a fs bar ABS) */
+  cpModule: { fs: number; abs?: boolean };
   pswitch: { close: number; open: number; closed: boolean };
   charger: Record<string, never>;
   /** sensor-padrão calibrado (Probe 1/2/3): Pt100 a 4 fios ou termopar R/S, com certificado */
@@ -180,6 +181,11 @@ export type RampType = 'ma' | 'v' | 'tc' | 'rtd' | 'ohm';
 
 export interface RampCfg {
   type: RampType;
+  /** termopar da rampa e junta de referência (manual 6.4: escolhidos no TIPO) */
+  tcType: TcType;
+  rj: 'INT' | 'EXT';
+  /** loop da corrente da rampa (manual 6.4: PASSIVO/ATIVO no TIPO) */
+  loop: Loop;
   start: number;
   end: number;
   step: number;
@@ -190,8 +196,14 @@ export interface RampCfg {
   cycles: number;
 }
 
+/** manual 6.5: TIPO 200 mV, 2000 mV, 20 V ou CORRENTE (com loop PASSIVO/ATIVO) */
+export type EscalaXType = VRange | 'mA';
+
 export interface EscalaXCfg {
-  type: 'mA' | 'V';
+  type: EscalaXType;
+  loop: Loop;
+  /** casas decimais do display (manual: "AJUSTE PONTO DECIMAL") */
+  dec: number;
   rangeLo: number;
   rangeHi: number;
   dispLo: number;
